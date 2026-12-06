@@ -1,0 +1,916 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>西藏找市地挑战</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;background:#f4f6f9;color:#1c2430;
+  overscroll-behavior:none;-webkit-user-select:none;user-select:none;
+  font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+#app{max-width:520px;margin:0 auto;padding:14px 12px 26px}
+.hd{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.hd h1{font-size:17px;margin:0;letter-spacing:.5px}
+.snd{border:1px solid #dfe4ec;background:#fff;border-radius:10px;
+  width:36px;height:32px;font-size:16px;line-height:1}
+.modes{display:flex;gap:8px;margin-bottom:8px}
+.modes button{flex:1;padding:10px 6px;border:1px solid #dfe4ec;border-radius:12px;
+  background:#fff;color:#6b7688;font-size:14px;font-weight:600}
+.modes button em{font-style:normal;font-size:11px;color:#9aa4b2;margin-left:3px}
+.modes button.on{background:#1565c0;border-color:#1565c0;color:#fff;
+  box-shadow:0 3px 10px rgba(21,101,192,.22)}
+.modes button.on em{color:#cfe3ff}
+.step{text-align:right;font-size:13px;color:#7a8698;margin:0 2px 6px}
+.card{background:#fff;border:1px solid #e4e8ef;border-radius:16px;
+  box-shadow:0 3px 14px rgba(30,50,80,.06);overflow:hidden}
+.quiz{padding:16px 14px 8px;text-align:center}
+.quiz .lbl{font-size:13px;color:#8b95a5;letter-spacing:2px}
+.quiz .target{display:block;font-size:30px;font-weight:800;margin-top:4px;color:#1565c0}
+/* 题名后的机动车号牌代号：小小字、灰、半角括号，不抢题目视觉 */
+.quiz .plate{display:inline-block;margin-left:7px;font-size:13px;font-weight:600;
+  color:#8490a0;letter-spacing:.4px;white-space:nowrap;vertical-align:middle}
+.status{text-align:center;font-size:14px;min-height:22px;padding:2px 10px 10px;color:#7a8698;transition:color .2s}
+.status.bad{color:#d32f2f;font-weight:700}
+.status.good{color:#2e9e4f;font-weight:700}
+.mapwrap{position:relative;background:#fff;border-top:1px solid #eef1f5;
+  border-bottom:1px solid #eef1f5;overflow:hidden}
+#map{display:block;width:100%;height:auto;touch-action:none;cursor:crosshair}
+/* 老引擎：一个 path 同时承担「填充命中」与「边界描边」。
+   同源全精度数据下相邻区共享边逐点一致，两条描边精确重合 = 一条线，
+   不需要任何后处理去重，也不需要额外的边界层。 */
+.hit{fill:#fff;stroke:var(--lstroke,#2b2b2b);stroke-width:var(--lw,1.1px);
+  stroke-linejoin:round;vector-effect:non-scaling-stroke;cursor:pointer;
+  opacity:var(--lop,1);pointer-events:fill}
+.hit.done,.hit.miss{opacity:1}
+.hit.done{fill:#dcf3e3;stroke:#2e9e4f;stroke-width:1.6px;cursor:default}
+.hit.miss{fill:#ffe3e1;stroke:#e53935;stroke-width:1.8px}
+/* 当前正问的小区域：单独挂一条透明粗命中边 */
+.armed{fill:none;stroke:transparent;stroke-width:var(--armed,20px);
+  stroke-linejoin:round;vector-effect:non-scaling-stroke;pointer-events:all}
+.outline{fill:none;stroke:#5a6b83;stroke-width:var(--olw,1.25px);
+  stroke-linejoin:round;vector-effect:non-scaling-stroke;pointer-events:none;
+  opacity:var(--oop,1)}
+.zoom{display:flex;justify-content:flex-end;gap:6px;padding:8px 10px;
+  background:#fff;border-bottom:1px solid #eef1f5}
+.zoom button{width:34px;height:34px;border:1px solid #dfe4ec;border-radius:10px;
+  background:rgba(255,255,255,.92);font-size:17px;color:#334;line-height:1;
+  box-shadow:0 2px 6px rgba(0,0,0,.08)}
+.zoom button:active{background:#e9eef6}
+.bar{height:6px;background:#eceff4;border-radius:99px;margin:12px 4px 0;overflow:hidden}
+.bar>i{display:block;height:100%;width:0;background:linear-gradient(90deg,#42a5f5,#2e9e4f);
+  border-radius:99px;transition:width .35s}
+.foot{display:flex;align-items:center;justify-content:space-between;
+  font-size:13px;color:#7a8698;padding:10px 4px 0}
+.foot b{color:#1c2430}
+#restart{border:1px solid #dfe4ec;background:#fff;border-radius:10px;
+  padding:6px 12px;font-size:13px;color:#1565c0}
+.tip{font-size:12px;color:#9aa4b2;text-align:center;margin-top:12px;line-height:1.65}
+.board{margin-top:20px}
+.board h2{font-size:15px;margin:0 0 3px;color:#1c2430}
+.board h2::before{content:'';display:inline-block;width:4px;height:14px;
+  background:#1565c0;border-radius:2px;margin-right:7px;vertical-align:-2px}
+.board .note{font-size:11px;color:#9aa4b2;font-weight:400;margin-left:4px}
+.rec{background:#fff;border:1px solid #e4e8ef;border-radius:14px;
+  padding:12px 12px 10px;margin-top:9px;box-shadow:0 2px 10px rgba(30,50,80,.04)}
+.rec h3{font-size:13px;margin:0;color:#334155;display:flex;
+  justify-content:space-between;align-items:center}
+.rec h3 span{font-size:11px;color:#9aa4b2;font-weight:400}
+.stats{display:flex;gap:7px;margin:10px 0 8px}
+.stat{flex:1;background:#f6f8fb;border-radius:10px;padding:8px 3px;text-align:center}
+.stat b{display:block;font-size:15px;color:#1565c0;line-height:1.35}
+.stat span{font-size:10px;color:#8b95a5}
+.list{max-height:154px;overflow:auto;font-size:12px;color:#5c6878}
+.row{display:grid;grid-template-columns:1.25fr 1fr 1fr 1fr;align-items:center;
+  column-gap:4px;padding:5px 3px;border-top:1px dashed #eef1f5;
+  font-variant-numeric:tabular-nums}
+.row>span{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left}
+.row>span:nth-child(4){text-align:right}
+.row.best{background:#eaf3ff;border-radius:6px;font-weight:700;color:#0d47a1}
+.row.new{background:#fff8e1;border-radius:6px;font-weight:700;color:#8a6100}
+.row .t{color:#9aa4b2;font-size:11px;white-space:nowrap}
+.empty{font-size:12px;color:#9aa4b2;padding:6px 0 2px}
+.boardfoot{font-size:11px;color:#a3acba;text-align:center;margin-top:9px;line-height:1.6}
+#flash{position:fixed;inset:0;z-index:50;pointer-events:none;opacity:0;
+  background:rgba(229,57,53,.34);box-shadow:inset 0 0 0 10px #e53935}
+#flash.on{animation:flash .58s ease-out}
+@keyframes flash{0%{opacity:0}12%{opacity:1}100%{opacity:0}}
+.shake{animation:shake .38s}
+@keyframes shake{0%,100%{transform:translateX(0)}20%{transform:translateX(-6px)}
+  40%{transform:translateX(6px)}60%{transform:translateX(-4px)}80%{transform:translateX(4px)}}
+#fx{position:fixed;inset:0;z-index:55;pointer-events:none}
+#bingo{position:fixed;z-index:56;pointer-events:none;opacity:0;
+  font-size:36px;font-weight:900;letter-spacing:2px;color:#ff7043;
+  text-shadow:0 2px 0 #fff,0 4px 14px rgba(255,112,67,.5);
+  transform:translate(-50%,-50%)}
+#bingo.go{animation:bingo .95s cubic-bezier(.2,.8,.3,1) forwards}
+@keyframes bingo{
+  0%{opacity:0;transform:translate(-50%,-50%) scale(.35) rotate(-10deg)}
+  22%{opacity:1;transform:translate(-50%,-50%) scale(1.18) rotate(5deg)}
+  55%{opacity:1;transform:translate(-50%,-105%) scale(1) rotate(0)}
+  100%{opacity:0;transform:translate(-50%,-190%) scale(.9) rotate(-4deg)}}
+#win{position:fixed;inset:0;z-index:60;display:none;align-items:center;justify-content:center;
+  background:rgba(244,246,249,.96);padding:24px}
+#win.show{display:flex}
+.wincard{background:#fff;border:1px solid #e4e8ef;border-radius:22px;padding:30px 26px;
+  text-align:center;box-shadow:0 10px 40px rgba(30,50,80,.12);max-width:340px;width:100%}
+.wincard .emoji{font-size:52px}
+.wincard h2{margin:8px 0 6px;font-size:22px}
+.wincard p{margin:6px 0;color:#6b7688;font-size:15px;line-height:1.7}
+.wincard button{margin-top:18px;width:100%;padding:13px;border:0;border-radius:12px;
+  background:#1565c0;color:#fff;font-size:16px;font-weight:700}
+
+/* ============ 全屏地图基底 + 悬浮 HUD ============ */
+:root{
+  --lw:1.1px; --lop:1; --oop:1; --olw:1.25px; --lstroke:#2b2b2b;
+  --armed:2px;
+  --glass:rgba(255,255,255,.80); --glassEdge:rgba(255,255,255,.92);
+  --hudShadow:0 10px 34px rgba(30,50,80,.15),0 2px 8px rgba(30,50,80,.07);
+  --hudBlur:blur(16px) saturate(1.3);
+}
+html,body{height:100%;overflow:hidden;overscroll-behavior:none;
+  background:radial-gradient(1300px 900px at 50% 42%,#fff 0%,#f8fafd 68%,#eaf0f7 100%)}
+/* 手势期间关掉毛玻璃：合成器不必每帧重新模糊 HUD 底下那张移动的地图 */
+body.gesturing{--hudBlur:none}
+#app{position:fixed;inset:0;z-index:1;max-width:none;margin:0;padding:0}
+#app .card{background:transparent;border:0;border-radius:0;box-shadow:none;overflow:visible;pointer-events:none}
+#app .mapwrap{position:fixed;inset:0;z-index:0;background:transparent;
+  border:0;overflow:hidden;pointer-events:auto}
+#map{display:block;width:100%;height:100%;touch-action:none;cursor:crosshair}
+/* 拖动/捏合期间把整张 SVG 提升为合成层，用 GPU 位移代替逐帧重写 viewBox */
+#map.gpu{will-change:transform;transform:translateZ(0)}
+
+/* 所有 HUD 都是半透明毛玻璃小窗 */
+#app .hd,#app .step,#app .modes,#app .menubar,#app .zoom,#app .quiz,
+#app .status,#app .bar,#app .foot,#app .tip,#app .board{
+  pointer-events:auto;background:var(--glass);border:1px solid var(--glassEdge);
+  box-shadow:var(--hudShadow);backdrop-filter:var(--hudBlur);-webkit-backdrop-filter:var(--hudBlur)}
+#app .hd{position:fixed;top:14px;left:14px;z-index:22;margin:0;gap:12px;
+  padding:9px 10px 9px 14px;border-radius:16px;max-width:min(52vw,330px)}
+#app .hd h1{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#app .snd{width:32px;height:30px;flex:none;background:rgba(255,255,255,.7);font-size:15px}
+#app .step{position:fixed;top:14px;right:14px;z-index:22;margin:0;
+  padding:10px 13px;border-radius:14px;font-size:12px;color:#5a6678}
+#app .modes,#app .menubar{position:fixed;top:66px;left:50%;transform:translateX(-50%);
+  z-index:26;width:min(340px,calc(100vw - 28px));margin:0;padding:7px;
+  border-radius:16px;display:flex;gap:7px}
+#app .modes button{flex:1;padding:9px 6px;font-size:12.5px;border-radius:10px}
+#app .menubtn{border:1px solid #dfe4ec;border-radius:10px;box-shadow:none;
+  background:rgba(255,255,255,.85);padding:9px 11px;font-size:13px;width:100%}
+#menupanel{position:fixed;top:118px;left:50%;transform:translateX(-50%);
+  z-index:27;width:min(340px,calc(100vw - 28px));margin:0;padding:7px;
+  border-radius:14px;background:rgba(255,255,255,.95);pointer-events:auto;
+  box-shadow:var(--hudShadow);backdrop-filter:var(--hudBlur);-webkit-backdrop-filter:var(--hudBlur);
+  max-height:min(62vh,540px);overflow:auto;-webkit-overflow-scrolling:touch}
+#app .quiz{position:fixed;left:50%;transform:translateX(-50%);z-index:23;
+  bottom:104px;width:min(430px,calc(100vw - 28px));padding:13px 16px 12px;
+  border-radius:18px;text-align:center}
+#app .quiz .lbl{font-size:11px;letter-spacing:3px;color:#8b95a5}
+#app .quiz .target{font-size:27px;margin-top:2px;word-break:break-all;line-height:1.25}
+#app .status{position:fixed;left:50%;transform:translateX(-50%);z-index:23;
+  bottom:74px;width:min(430px,calc(100vw - 28px));padding:6px 12px;
+  border-radius:11px;font-size:12px;min-height:0;text-align:center}
+#app .bar{position:fixed;left:50%;transform:translateX(-50%);z-index:23;
+  bottom:61px;width:min(430px,calc(100vw - 28px));height:5px;margin:0;
+  border-radius:99px;background:rgba(236,239,244,.85);border:0;box-shadow:none;
+  backdrop-filter:none;-webkit-backdrop-filter:none}
+#app .foot{position:fixed;left:50%;transform:translateX(-50%);z-index:23;
+  bottom:12px;width:min(430px,calc(100vw - 28px));margin:0;padding:9px 13px;
+  border-radius:14px;font-size:12px;gap:8px}
+#app .zoom{position:fixed;right:14px;top:50%;transform:translateY(-50%);z-index:22;
+  flex-direction:column;gap:6px;padding:7px;border-radius:16px;background:transparent;
+  border:0;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}
+#app .zoom button{width:38px;height:38px;border-radius:12px;border:1px solid var(--glassEdge);
+  background:rgba(255,255,255,.94);box-shadow:var(--hudShadow);font-size:17px;color:#334}
+
+/* 说明 / 战绩默认收起成圆钮，点开才铺开 */
+#app .tip,#app .board{position:fixed;top:118px;z-index:25;margin:0;
+  width:36px;height:36px;border-radius:50%;overflow:hidden;cursor:pointer;
+  padding:0;font-size:0;line-height:36px;text-align:center;color:transparent}
+#app .tip{left:14px}
+#app .board{right:14px}
+#app .tip::before{content:'ⓘ';position:absolute;inset:0;font-size:17px;color:#1565c0;
+  display:flex;align-items:center;justify-content:center}
+#app .board>h2{font-size:0;margin:0;height:36px;display:flex;
+  align-items:center;justify-content:center}
+#app .board>h2>*{display:none}
+#app .board>h2::before{content:'🏆';font-size:16px;width:auto;height:auto;
+  background:none;border-radius:0;margin:0;display:inline}
+#app .board>*:not(h2){display:none}
+#app .tip.open,#app .board.open{width:min(350px,calc(100vw - 28px));height:auto;
+  max-height:62vh;overflow:auto;border-radius:16px;padding:14px 16px;
+  text-align:left;font-size:12px;line-height:1.7;color:#8b95a5;
+  background:rgba(255,255,255,.95);cursor:default}
+#app .tip.open::before{display:none}
+#app .board.open>h2{font-size:14px;height:auto;display:block;margin:0 0 8px;color:#1c2430}
+#app .board.open>h2>*{display:inline}
+#app .board.open>h2 .note{font-size:11px}
+#app .board.open>h2::before{content:'🏆 ';font-size:14px}
+#app .board.open>*:not(h2){display:block}
+#app .board.open .rec{margin-top:8px;background:rgba(246,248,251,.9)}
+#app .board.open .boardfoot{margin-top:9px}
+#win{background:rgba(238,242,247,.72);backdrop-filter:var(--hudBlur);
+  -webkit-backdrop-filter:var(--hudBlur)}
+@media (max-width:560px){
+  #app .hd h1{font-size:12px}
+  #app .quiz .target{font-size:23px}
+  #app .quiz .plate{font-size:12px;margin-left:5px}
+  #app .modes,#app .menubar{top:62px}
+  #menupanel{top:114px}
+  #app .tip,#app .board{top:112px}
+  #app .quiz{bottom:100px}
+}
+@media (min-width:900px){
+  #app .quiz .target{font-size:31px}
+  #app .hd h1{font-size:15px}
+  #app .modes,#app .menubar{width:400px}
+}
+
+
+/* 站点版：标题栏「返回菜单」是真链接，不是浮层开关 */
+#app .homebtn{width:auto;height:30px;flex:none;padding:0 9px;display:flex;
+  align-items:center;justify-content:center;text-decoration:none;white-space:nowrap;
+  font-size:12px;font-weight:600;color:#1565c0;background:rgba(232,241,253,.9);
+  border:1px solid #cfe0f6;border-radius:10px;cursor:pointer}
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="hd"><h1 id="title">🗺️ 西藏 7 市地 · 找图挑战</h1>
+    <a id="homebtn" class="homebtn" href="index.html" title="返回地图菜单">☰ 菜单</a>
+    <button id="sound" class="snd" aria-label="音效开关">🔊</button></div>
+  <div class="modes">
+    <button data-mode="pxz" class="on">西藏 <em>7 市地</em></button>
+  </div>
+  <div class="step" id="step">第 1 / 7 题</div>
+  <div class="card">
+    <div class="quiz"><span class="lbl">请找出</span><span class="target" id="target">—</span></div>
+    <div class="status" id="status">在地图上点一下你认为的位置</div>
+    <div class="mapwrap">
+      <svg id="map" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet">
+        <g id="hits"></g><g id="lines"></g>
+      </svg>
+    </div>
+    <div class="zoom">
+      <button id="zin" aria-label="放大">＋</button>
+      <button id="zout" aria-label="缩小">－</button>
+      <button id="zreset" aria-label="复位">⟲</button>
+    </div>
+    <div class="bar"><i id="barfill"></i></div>
+    <div class="foot">
+      <span>已找到 <b id="found">0</b>/<span id="total">7</span> · 错误 <b id="err">0</b> 次</span>
+      <button id="restart">重新开始</button>
+    </div>
+  </div>
+  <div class="tip" id="tip"></div>
+  <div class="board">
+    <h2>通关战绩 <span class="note">自动存本机 · 关掉网页再打开仍在</span></h2>
+    <div class="rec" id="rec-pxz"></div>
+    <div class="boardfoot">正确率 = 答对题数 ÷ 总点击次数（含点错）<br>记录保存在本浏览器，清除浏览器数据会一并清空</div>
+  </div>
+</div>
+<div id="flash"></div>
+<canvas id="fx"></canvas><div id="bingo">BINGO!</div>
+<div id="win"><div class="wincard">
+  <div class="emoji">🎉</div><h2 id="wintitle">全部找完！</h2>
+  <p id="wintime"></p><p id="winscore"></p><p id="winnew"></p>
+  <button id="playagain">再玩一次</button>
+</div></div>
+
+<script>
+
+/* ---------- 几何解码（ECharts 式整数 zigzag 增量，无损） ----------
+   构建期把 6 位小数坐标量化成 1e-6 度整数并作差分编码，这里同步还原成
+   SVG path。点数、精度、几何与未压缩版本逐点一致，只是文件小很多。 */
+const GCA="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+const GIX=(()=>{const m=Object.create(null);for(let i=0;i<64;i++)m[GCA[i]]=i;return m;})();
+function gInt(s,i){let v=0,sh=1,c;do{c=GIX[s[i++]];v+=(c&31)*sh;sh*=32;}while(c>=32);return[v,i];}
+function gUnz(v){return (v&1)?-((v+1)/2):(v/2);}
+function gFmt(v){let s=(v/1e6).toFixed(6).replace(/0+$/,'').replace(/\.$/,'');
+  if(s.charAt(0)==='0')s=s.slice(1);else if(s.slice(0,2)==='-0')s='-'+s.slice(2);
+  return s===''||s==='-'?'0':s;}
+function D(d){
+  if(d.charAt(0)!=='~')return d;
+  const s=d.slice(1);let i=0,out=[],ax=0,ay=0;
+  const rd=()=>{const r=gInt(s,i);i=r[1];return gUnz(r[0]);};
+  while(i<s.length){
+    const nr=gInt(s,i);i=nr[1];const n=nr[0];
+    if(n<2)continue;
+    let x=ax+rd(),y=ay+rd(),px=x,py=y;
+    out.push('M'+gFmt(x)+' '+gFmt(y));
+    const rel=[];
+    for(let k=1;k<n;k++){
+      x=px+rd();y=py+rd();
+      rel.push(gFmt(x-px)+' '+gFmt(y-py));
+      px=x;py=y;
+    }
+    if(rel.length)out.push('l'+rel.join(' '));
+    out.push('Z');ax=px;ay=py;
+  }
+  return out.join('');
+}
+
+
+const MODES = {"pxz":{"cities":[{"name":"拉萨市","d":"~jJ0qvqsFnm7mhCr4oF5l3Bz5kCg1H1szB_gkB15zBszD_4gBvgS35iBi9Jz41D_0H74xBk-U7i2G61J7-yCx1iB55RvpfjnpD3lrC1skC_sXrxd5sgB8mB1hpD7_hBzyekpHh8kBgv5Bp2C-iZjzgBpiGvsiBrn2Bp0kBl-_Bzp4Ck_frxTskuBzs6Bwqc_mgCmvX1rO5mS3u5BruVt7HompE_0sBjpH7iVqh3BjnzCzjsBtopBrn2BvzxC0wbxykC1tCj0jB7iqB1qzC7Z7q1E68ZnvzByz0Bl1PywsBy9Ew6kB2vGsn2B6hoBko4B50Nk8Xijd6u7Ck6Uq6mCzugB2wbt-oCx0D3qjCwzlCp5B-vIp-9Bo0nCzk1D-vI5u_BgyhC7o0Bx0Dj32Bq-uBz7oB65R57wEu3tBrpqCq9uC1zPko4BrtXii5Bi5B-opBilqBskuBz5Fy6Tl0yBx3L3jjCi8Xj8fqnnCxtdq1Fz9zB287BmiYmuoCr7kC2isC81GwlnEhthEmu3B72Y35iB1puBtjuCjk9F6k0Dpx_Lu99Bh5nFqumB9u5Ew0U171BwhEp6kDq02BtuiCksPxssCkxwCl5a05kCmhTgo6Cm8-By28BlzuC4v7BmvV44zC63oD3gCunkCukdspN-opB5ufp7Vsp0BsiwE0t8C0m0Bnzak_fzhgCzgkB7ra2vsClkegsgBn8lBn0nC3wqB94gBtn5CmyO3vsBmonBzuX42a6wiBg_wB6wH45iB2qcq9_CtzrBi14BwpJy6T35vBi3iEo_gB52Jq2T8sRw9vC0gkBwyY4zBkw_Eyqck5mB_iIk2yC68Zi-2CkrgC8xiC85R048CnyOuyyDy28B2xFm73Bi8YmyfymwCys1Cq1Mg_wBnuKoqgDl1qB08sCp_5B0p8B1xFiu5Ctp7Bi5Pwp3B1wKgjtBy9b2mmC4klEynoC-6qD40vE-4xBk5kD3l0C4kZ5rzCkpmB19Ksx0B_7oBpO26Cw0pB6_hBuiiBqxuB99UshmBmsV3mSm4kBy6T47sCl_O48pBkpHq8lD-_QuhqC8riC72M2_jCu_Y3jKgk7Bi14B0lqBksPu3wD6vqBqgCisgB_hlBirxC6zNiopCn22Bmg5Dg_pBqoWpvf2prBunCskuB9mgFsxdntVuhVzwzBukdAqnnC2ymB8iqB42mCwy2DmhlB2zSp2jBgiqC8jDiqiEy4zBys1Cu-O-3iD96Pu61Bk0RklwB4olB-_Qk0oBz9bqrzBvg1BkpjB3wK08hCtkduV55Rok1Cjh5C-5Yz2rB16cx89C8q6B9M8yYjioBuwd29KmidqhmB6wM9yQiklBt3tB81CvzlC62oBt0UomtBvjuC1wbl-_Bus4Btz2C6t8BhlwBirBz28BvyhBv3c0oGx6Ts8rCwkMuwXtxMwp1BwnUunPi3iEozhB8lyBk4zB0jsB0nqD22akmJqxuBhkoB82J3zuB-opBliI-hqCs_Kprest3C1jb4lUxnDikzB81pBg03BwhEik_Ctkd2_rBisgB48iCniG2zbn63Cw4e1wbhsZvkM63cl73Bk1zBzqLmjyBz2rB5wR7vZukrBtxdqoNl3gD17bn0nCo6rBn7mByltBn0nCp1dl73ByiR_7oBz4wB7xyC3uLz6Tlgf99yD77StnlBikgBzgkBtygB5xjDh9Lnu3BinUnoW6k2BllfpoN15zBy-jBnu3B7iI52JqvqB1_jCo5KvnUn8mBh8oBl5Kh8Xs_lB_4gB17HrrN1ilBi5PvqmCn0nC-jBlrvBmuUl4vB_qVr3tBustBzo-D0zqCzp8B61UpxuB-s2Bvg1B0VrkuB78d7vZ6zFl73Bv_uB_-wBpsO1u9Dw7QvkM3iR906CmgxBtkdgm2B12rB-8mB7lyBgsD3i7BowlC91pB5wGu7EqutBjioB80H17sDslrC9xyCgpNx6T04hBrtmCgzc54_H67wB9lhBtyajuoChsD93iD-r1BrrN0wmBhsgBm9JhywB4x4Br0lBnmO5_yBioiB5-yCgzavm2C5qI7riCojfn7mBh8OthV7hkBvzlCvupCnu3Bp5hB","tiny":false,"plate":"藏A"},{"name":"日喀则市","d":"~rjBgqgvrF_kt2iCxwsBx9Exz0Bm1P58ZovzB8Z8q1E8iqB2qzC2tCk0jBzwbyykCsn2BwzxC0jsBuopBph3BknzCkpH8iVnmpEg1sBsuVu7H6mS4u5BlvX2rOvqcgngCrkuB0s6Bj_fsxTm-_B0p4Csn2Bq0kBqiGwsiB9iZkzgB_u5Bq2CjpHi8kB8_hB0ye7mB2hpDsxd6sgB2skCgtXknpD4lrC65Rwpf8-yCy1iB8i2G51J84xBj-U041Dg1H45iBh9Jg5gBwgS25zBrzD2szBghkB05kC_0Hs4oF6l3BruVoyqC54iC-tnB2wK8mXjvXuvgD187BqloC7iqBu0F58Zul4BvkMm1hCo7mByywC6zB-m_BzjsB8z0B1zjBg9O85R4ltBj5Pk99BpxuBs1a78Imr2Cw6kBkuT9_Q-__Byj9By8jEipHqjpChioBusrChsgBr5S1zjB8yxBs7VqrqB7sRo04Bn7mBu5Gl-_Bqm4Bx0Dgia77qCywrB1jbqowC6i7BkvMunlB6opB-yQ46-BsrN0qwEt0U8-dnhoCmzmBuuVqj7DpiG-j4Bu0lBu-0B02rBthH52J001Bs7V-7csxdjzVwr3E5Vh2HuvhC65Ruza7lyBo7kEprNwi4C1wb-1mD9opBpqyB1l0CljE5gCg9uBphmBi39B7o6Bvmfxg1BskqBh_f1nFhpYrp1BjxwC3j8Bp5oE68Sn0nCxj9C3szBzqJ9opBxuhBp3-B9yBtkdijlB0tTi3Zx3Lk8kB5ljCs0ap-dq5gB118C3yTn1WkwZz41D6wM5orCg79C_1Y-mN9lhBu8-B187BivF3siB-63Bvw9B22jC65RkxzBprem9N7yhBq9jDvlnEwzrG1l0Cs5pB7o6B8pHlrgCor2Cn-uB2pfjyfwi_CuxMuq3Bn7mB85U9u5Bmx4D187By8mB5siBkmpBroFohzB6ljCgyzCpumB280B3yjC6kf5paix2EskuBo_nC88Zj4Ci14BuoiCgjIw2vB8_hBuunB5vqBu_pBhmQupzCtw9B-ySt2-C48-B52JwrhD9t7Ds7uB_4gBw8Xh8Xr9R9-hC3hlD716B92ZgzQzh4DtnlBlkEr3-Btt3CvhE7nkBh14BoyHliXth3B7_hBv5H4tC1ghBxg1BnzqDw3c5-7D1jb33Y58Z1zwC8yhBvqH8lyB5-xC7mB_m5Byg1B99rBmiX1ptBznDty6Cmlf_legjI3mrB1gTjrUwuE1moEqumB1yhByqLzutBvkM1hhD5siB9opC1mjBnHz6C5mqF3zSp-kBt3tB14Mv89C11yD__rFyOzp8BruiDl4vB6jtBp3-B8nXrkuBh8DruV669DjioBjzB71pBt4Zj4gCg9NztTuh2Bj-wC-sYl1WsmqBtkd-jJxs1C38Vzv9CojzB_oYqH34zCsu3BlvXp_-B9lhBwrWp7Vh_Px6Tq9vB3o8ChqhB_1YusG52Ju8yBzzjBuloB-lhB8xzC3_yB4hfjioB95uBjo4B9-ChywBxgiB9nrDm3nB1prB10gB77qC_9ax_0Cm8DzgkB9jRmvGrloB_rgBt2ahvoB0gF8Zs9iBv51C-r1C98I4-kCt99B-uiCxgkBsmgC9qzD_pH2tC5s7Bvj9Bg_Cz9bk3qB1szBloFl_O3mtC3mSxyZ3prBjxH5siBu4sB99yDgmT15zBs1gB9hqCl8Lx3L1zWo-uBx1Qp-dpnlB975B4jhBxz0BmzuB7h7Ch-FnonB3wfvj9BnwKj_fqvN5vqBm77Bh0pD50LnrvBvpftw9BptTj8X1hsCp7V9iU1zjBr4uCr0lB15R12rBvzwBx1tDt5E3l0C_-P7sRrrlClkwCxoX91pBh47Bn0nC45WxptC5nSvj9Br3cvxMp3c4mjBv51BnonBxouBv89ChrbhopCsjWrxdizyBr6mC7V_1YpwlC775B7kGthV6v-DhvoBqsG98I43uBrhmBk0_B8pJ28xC7-yCqwkBlonBylqCpqvCo1Q38qBz_xB1prBtsb5i7BlgN7pJnquBzgTutlB9yhBlvFztTrsoB7lyBtiUnh3Bo8Qzwbp0Lz6T1oxB26Cl6vC9iZ93gCnvGni4B4mjB91SxwsBh33CxnUnxxCp-ds_MznDy-rB54iCqw9Br7VoogC7xyCppHq1Fu1rCt-Mg53Cs0lBwkiC6mSw92Cw3c65e7mBitgB1prB01InqgDykrB14kD5wPrznDjvkC0p8B_9wDljhElx0D7vZvjjBxhEvltDtqtBh3hB7iqBpggEllf9sV377Cx3e_0pCr_pCxqchkpDh2H9g9CzgkB_80E7riCuxJ9MmmpCv3csnF5_hBy1jE_0pCk4mCr7V9lD4tC_i_Cp3vCnpWtgmC7trBn2gE10S1y0CqwWvhEu8mBz5kC60nCh14Bh1XAj1cp_4E08hB_h5Bl2pC5ljC_93Bjo4B4njB96qD94Tn1W13bo4ergrC_1Y1y9Bh5Pv5gE8iqBn9vB616BxzXu-Mj6rCuqtB5jrB19Kz0gDmiXxokCn4exx3BlrvBz8Fn7mB7s2Bl73BpjclonBosZ187BrgMr53Du3vEzwb-k5Bn7mB8qLn3vC37UnrvB42Hz8sCynsB98jFp7gDnonByoC7nrDnj3B06C3o3C516Bj-TxgkB7vtCvw9B34oB7o6BviEnx_B_sbjxhD2jGlrvBioTlxwCzswCovG7qe32al35Bs7E7siB9u5Br6IkpHlp7B7qkEx7dztT87Rz_0CzpqBv6kBjhoB9-hCw5NthV5_lB-8I_kkDukd57nC29Kv6vDl4vBj9qB7o6B0zKp1FjovCo4e394Czp8Bh4iB7sR1jyCipHns4B4szB5sjB4jK5pkCzhuEA_1Y32iB5zBj4mC7iqBr2Sr0lB6oUpxuBzuZ3_yB8sVrkuBrgJuuE5twB5_hB19bt3tBw6DxqcuqYrq-Blobtm2C2vkB5vqB4if7lyB1iGxz0Bsv7BynDmoyB3i7BqiN5rzC9gC1r1DknlDn1Wi8qC_4gBu6K9opBjogB7iqB07FxtkBhne8mBh1lB_u5B6iGn-uBlvwB4gCx2pB187Bz2iCniGn4Wnh3B73NhsgB_90Bq1Fpz1B9_Qn4oBzzjBjmX8pJ3hqCj8X3m9Bnk_BlzDt99Bzq7CvhEhn4BnrvBjjlBxtkBmtQzp8BnsX_1YjniD4mjBviRv3cjohBn3vCt7b_yQr0mB5siB_0JjioBgrgBt3clkM7pJv3wB187Bp6OtwuC08qB7riC_sxB5_hBhq0B7yyB5wpBrz2CumU7_hBp7dniG_r0CjkhDkkZr7VqmU50rD2rD1jbx_jC7h7Cvoc9iZ_xpCxz0B_zHph3Bq8Lt0U11Ny6TrvpBstmCz_xBr-MjssBxg1BzwxBrxd1nC74iCwzhBzp8Br5BqumB13tC3yjChjoBt0Upt2BluoCn_mD5yyB33KjuoCumct3tB9w7Bz_0CjvkBv6kB7xyB3v7BrwbzwbsoX54iCx8mC12rB0gVnh3BrtxBr6mCjmgBp-dmtNn6oD7yFj8Gtpfmlfxn9BnlO_2d2szBryiC_7oBj8T8Zx-6Bj04Cp6gBsn2Br24Bsl4E_piE22rBt5hC5zBxqkDw3cjvvBh8Xxh7BilwB4nIiywBv0wCskuBkicw0UujsB6yyBy5H4szB7hWgjIg_sDo1WkoK-vInw7Bq02Bu3W88Z33al8Grr_C25zBq4mBujuC0sXo-uBq4iBu61B2phCu5mDtpYksPhmbthV5xoBk14BtvOk8G_mrBh7oC1r3D2tC7vcnonB7riDi8oBrw6B4zB1o0B-iZ9jRqoWho2B_7oBrr5B-lhBx82B7Z9-tD5siB17kBk_Oz3vBwzlCz0WnlOt_R4szBvmQkvX15gCu61B8vrBgopC_hlB028B65gCk1nB-imF6rzC64Hqh3Bs4lCsmnD4qX-vI2qXrn2Bg92BgN45zBsuVkpsCi8Xo6nBog5Dj2W2zSw34Bu99BslpBg5gB8xBwsmDvxnG0jsBt5jB64iCh16G9lhB9wpBjpHp32EruV36iB57qC3_D3mjBp7W5u7CwmMhywBj2xBp1FrgxB_khC52fk8G3glB1szB7yet0lBx76C_65CwiyBj14BhrnCxqL54kBnrvB73qB3yjCjozC55R7t1C42ark2D6_hB9gpD8lyBrkQsj_C--F0m0BvivBy9sB9-Fw6kBquTh2Hx9oCo4e71iBn1W5oc09KpqlBkioBvtVllf3x0C4jK1miCx9b9-_C1mjBr-uCs7E73oCs-dnzjD35iBj-frznD92fh4gC98mCvt1B0pDrxdvsiDo7mBlcuuEpuhBywsBwznB2skCo-Qw_lD55T25zB63Ou-M_8UvzlC3rpB06Cn6yBt61BoqXq1F1zlB58Zr0N6xjDhmjB48qB2obwqtB11J0gkB42bpoWqke616BohS6pahkqCiywBrsa4zSspO-rxB_-Xo-uB388By2tCz2Q-4gBwhQytkB6kvC677C1jKwhE54pBjvXpy7Bg-hD3oqCg2Yo_mC-06Cq-hCl_OunzBmiXytsB8lyB2swB-75By5Iy9b81UilhCggL42aphS0i9Ck3b89jE9qKo7mB8zEmrvByqiBoqgDltwB-lhBw7CoqgDk--Bwm2C74tB6vqBorgB616B1qtB-xyC8sPiywBrmCq02BhyV6yyB0pDskuB__2Bo-uBnxXmiX57hB0zjBkOqh3B003BklwB6jVonnC_9buuV_0W3wKnq2Bk_f3ljB2mjBu3O6yyB7-Xm-_BsmhBqnnCltNwnUs-OmiXoypDg_wBp_M88Zz_2Bu99B66E4pay6wBo4e9oF32a5knBk5P96tCp-uB3hsC3jKhv4Bn4e3j5Bx0Dzs8Bii5B_o7Bs0lB0oFi75C2_gCynDw3yBk_f4ygCvxMwgmBq-uBivbotoD0-Do7mB8hZm-_BxwDw2tCmuU6rzCqq_Bvp-C4oQ7vZ--kDr6mCsp8BvtkB-6qCuuE8-zB5i7BywiC5iqBm-S_hqC9poBx_0C7rIh75Cgjb9yQgj1B3szBmojBnqgDkgNjvXq9yBjuoCi1c74iC_9H2tC65gDs3-Bg-WkrgC67CujuC20gBg_hCqu-BoumBtiFst3C-8NovhF5ijBmvG4o4Bu5mD0i2Bsg3CyuP09bgmoBztT8rd4mSw6uBrrNi0ZovGu3iCiioB6khBnoW463D2mjBq1X1mjBoqsC2mjBwtfww9B9qYwhEkkWut1Bs9uBm8G810B9lhB2kzB4mSy_kB2jbh7Mo0nC4qjC6ljCm4sBthV49iCpk_B33NpihF077EpoF-2hBrt3C4n3BzgTg0cynDi3rBj-wCml6Bu-M-iVj7oCw6gDpoF80mDhmQ4qb1isCk5bs-dq5f5vqBy8I7mBu5bqnnCs9oB8sR05ZrxdynOgjI2khB716B4kf8_hBo7zB_0pC895Ci2H24yBqxuB08zBoiGo_iBkuoCvzV22rBu-Y8riCp5Fk8Xkiaq1F2yyBsxdkxeh2H2qkBmonBukqB0nDuq9Bo0nC6y-Cg_wBnkF4_yBw7Tx3L423C816BwnyBu0U-3nBj_Ou49D06C-ulD8sR2u5B1jbsu1B8pJmk2Bq02Bgxd-1pBr5S22a02mB47sDrpK65RypbvxM-o3Bu0lB-yjBiywB8iMgriD8l5Ei57Fum8Es7E06S4v7BgxiB68Zp3G0m0BstmCk7oC-1lB29Ku44BygkB0tJ8riC5zd4yjC39Pi8oB81NujuC429B0jsBl5XmlfruuBmu3B9oGy9sBxuYgjI7vpB35iBtplCoiG75vC25zB9z3Co-uB_sWskuBk4tC67qCAi_wBgrOo4eit1CuqtB_jO0jsBy5O2jbzy1BnlO7jblnpD_82By0D_6sCsiwE3q5B87qC6vG41rCv5Q9MjqoCrxdj18Bxqcn-X48qB7jyB4l0CnyjBm-_ByyD2mjBvtNgmQhoqCkvXtuTt99Bzg7B6gCrozEwqc52I2jbs_6B-xyC22b-iZzyiCnyOzuXrn2B_-zFrxd1rH34zC1g6B9Zx1dmhoC-1EywsBx8d2gT_i3Byj9BjvnBvhE90gCq7V3icshmB4kwB0vsCw_ckpHxjiBrhmBvl4B1zSwuCpumB9pnC9Ml0sCgpY7hwEv3cp50Cx9brysEzhuEw8EztT58Uz5kC5qHxtkBr5pB7yhB0qB_vIpgqByg1Brj1CglhCp1Ck14Bo8oBmhoCxjNy6T7mgBllfl8S_h5BhtoCt-Mn0oB-4xB94iDyptCmvlCgpYztSgqzEr_RnlO6zsB2mjB6tO-opBtta-vZkxT48qBzkkC-iZp4P7pJ7p4C0wbjliB8lyB8wPy9b_kiBgNj9rB-1Y7wNxwsBzlhC84iCr-T48qB9gsEi6qExozCymlC69yB0i9ColzB-hqCw3Ny0Dy9-B2jbihmC9Mm_tDgpYoxkCjpHw9xB8_hBi_TqumB-j0CunlB8tKgjIspxBo-uB6wxBh_fk4lCsoFouyC2mjBw55B32aorf6yyBmwuC58Z-puCi8Xw75BvnUypsB2isCozZ2u9D5ocvuEs4yB2zjBi1vBw9sBsngDy6T-yN6_yBxxoBvw9BnsTlonB5y-B8pkFkxoB4tC_poB0zjB7pqB25zBy6Zox_BmHrkuBt_uB1mjBpm8Di14B3huBivoB18G4pag_iCs9uC3xB4wK_l9BywsBwviBo9_C1iwC0gkB8o2Bmu3Bg5FoonBw79Bi_f-1MuuEzw2Bh8XtkgFjsPlgOtt1B4k_B9xyCxc7mB1neshmB9qPw0Uxy5BniG7qxB81pBjnWkpH174CnyO_6mClhoC24F2tC6vvE85R2qhB3rkDwjBtgmC54jBx6kB_0uB4isCp8KgjI_7e1jbz7sBmvGjtoBjyfxksCprep8C975Bl7jD3zBxscgwjFlryEqt3CtxDihqDn9oCk3xDy6Ulyf87Gv6kBw0zBgzQ2ohE35iBi6oB38qBg1tCpqvCo-pB3jK6pZ02rBm7mBwxM_-fko4BiH4i7Br7cm4vB3y-Bwj9Bv3buuVn2qDgjI3j_C0m0B3oXqumBnvkCuw9BrqD4mjBgod4jK01lBmvG8nlExz0B2u2D0wb4njC22rBozgCy28Bu39Bi2HgmyFjvX88mB1tC-ylC6iqBmz1B8mBm2a4v7B_5lBymlCuoqBiu5Cg9O6rzC11Isq-BwokB-vInspB09bj9UstmCw9eo7mBtrVsuVk9So7mBprRg2YoznBu0lB08E9yhB6i-By51C4m9Br4Ngr-Bp-dw4sBi14BwhUt0Uuv7BgpYoqkBg8oB5nIisgBm1lB2jbrtdymlCsrH8uqC2l8B8riC1yJqk_BghtB-lhB2nGw_2Dv95D-1YqxiB4isClvzB6iqBivxBq63CooM6ljC5_kBy8sC6nI62J27d816BwsT48qBpnnBo-uBzuEi14BinsEu-Mk83Cm73B-1Eo3vCizmB0wb8iqC42awlNugmCrre22rB6qay28Bjz4CiopCxuCm3gD0wSivoB2iUksPi--BuqtBg6H6yyBkof42a022BznDw09BnoWqhdsoF24nBl_OgtoCw0U64lB44zC29qBivoB_mkBuuEh1qC8lyB_guBy0D_t9Bw2tCvvdsn2BtzuC0tTzz9Byv9Cv0T0t_Fw4W0wb41bihqDmzJ5mBj4rB4pa93Smlf2xY8iqBthK87qC-z_B6_hBv4mC25zBrlN8_hBjz_B8o6Bs-O0u9Dg2EovGxriBu99Bnx1B45iBq7TksPzxconnCtkmBu-M0x7BwjuC0_1BkuoCjsL8yhBrqaqreo9Gm73ByttC8iqBkgbuw9BqyD8_hB_g8BsxdxhM4rkDswQipYl2G4orC66oB2zjBsmuBg8oBl8Xy3L71dox_B698B6u7C6pS8lyBz-nBo4e-nG0nDkp-Bi_fmorC-xyCr4Smlfp7mBqnnCw_gC6_hBgm5B3pa06mC4pasj-C2isC2pf4zSime-8Im52Cq-dy3qBUx_z8H7-wlC028BoVy1tD89Vq9_CyttBy5kCt7KykMo-8Bi8XkmMzqL6zjC1prBn8C32a51pBhu5C25kBi8Xw7M6yyB8pkC-iZqy2B91Ysr6Bp8wEx-f6zBt4qC5vqB_g8Cxj9B1ktCxqctrsD","tiny":false,"plate":"藏D"},{"name":"昌都市","d":"~6bg6nn8Fj_3o_BjkhDnw7Br02BqhH3siBriYt2-CjhgD5zBh0oB42ahosBvqtBnmlC71pBp0Zr3-Bt3oEx0D3xvCt0UluiBore5mrCz5zBrzhDllfh1dpxuB4kgB3l0C0mRzwb3-tBxg1Bp8Fl1WvylBn1Wx9xC1tCrvgC_3xC573BxwsBv_4Bt3tBix4B32a-koCp6mChrNnonB23Q8mBt4kC9lhB1uatnlBtqtCrhmBju0B29K7s5Bw6kBlxgBn0nCrxqCt0lB0vQ9opBnlRx0DvvyDt99B3ppB_7oB1hsCt99BjyPhvoB0s0C_pzE01H9lhB_gJ91pBp0_BuuE9wb3i7BviyB7pJ7nnBx5kCrlhCxkMv2pB14kD1vyB5vqB3vrB5yyBq8H_xhC9ivBv9sBwscjxwCr8H-1Y-tnCmlfwpN4isCu40C1_jC-t8BhvoB18extkB8tO91pBo-zD816B8olCh2H28Vzz0Bz0F775B8nlBlm6Ey6f55Rx0iD4gCnktBmlf_14D9opBhpwD9Zz_2D_u5B0-E7_QjkqBx9sB18pB2gTjtnBjsPt2kB4prB9xR7-yC9mxDxj9Br6nB8vZ_ywB7h7CpuJ_rgBqmQ3szB92f_4gBg2mB1isCp6D_jjExtrEwhEl_rCxjsBkrBlvXq2zBw0U2uxBt-M21dtjuCprez5kC45e1wK2xuBg5gBiy6E55RoxhBvw9Bg3mBwhEg-2Bs6mCspvBx0DumgCxnUgitBq4Nupdh2H-t8Dz2rB6oL1prBn2gBvnlBkzhB7pJm6oByhEshhE3szBqsDliXziU62Jzj7BxwsBjkBpumBt1lB118C31Xl4e2xWpumBx8Hhi5BshSvqcxpUr3-B96vD7vZ97lDt_2Dh9yCAt5qB_opB_jBjh5C1xjCuwuC_psCut1B6gCw3cp0gBmqxDqwfk1nBx-WgjI5trBn7mBnm0BtnlB7zX7lyB9v8B9rxBt8Sv3chnmBklwBj7Fo7mBrrmCgmQ92gC_oYn7vB7_hBlz4DhvoBtqgBpxuBl4Ip7V1t4CzgkBnhnB_u5Bt5Bz5zB_vpB1mjBr8tDy3L9s7Bko4Bx7jBuqtBz3nD5zBvrfmyf1l0Byz0B59iBk8G_8vBruVxiqBgjIzisB-06Cpm-B45iB_u3B5mB387Ci14B_xiDy0DvwhB3szB3liBhrxClH6i7B9kewkMjusB9_Ql_gCkpHr3gC577Cnn2B0qLl_UtqtB9jgBp4NtghBvt1B7sTtkds5_B7yhB92M_opB2nhB5iqBlnd1mjB1j9BkvXrpU_rxBntXln4C24el04CriW5-jDgnfzr1D-t6BxnUu_iEz2rBkvf7-yCrnC5mSs6iBrkuB9yH_oYltqB7mBpxvBliX_sRr3tBmmTpoW7onBn7mB9xB7-yC6tyB5yyBl5crq-BkrD35iB3ghBA3nhBt2-C972BztT5p3Bm4vBxvvBxtkBtiYpqvCvoO9xyCnyzCphmB7k-B75RvhnCrpvD_m5BivoBn3xDt0lBnw2B_0pCpnG7xyCtrbrhmBkH7o6B5gejioB7noBpnnCw5frq-B7guB3-jDpuGy0D0k7Bj8XmrThopCjrRxnD8kxB32a6gYj_ftooB1szB9niBtuEnkhB2prB1gyBp02BjgOt2-C7j9B1vsCouU9vI-j1BprequMj9hE1uoDvzlCqVzzjBmn2BvxMy5hCu0lBy94B9iZqrbtwuCvnOrtmC8rpBpxuBp6xBn7mBz1O35iB81Yj4gC6xB5siB75rB1xlEt5jB706CgvuBz1tDtyjB32a11e15zBr1C3ljCmkrBlxwCyjDhsgB4gmBqoW-stC5i7BygQhqiEn5HrkuBp5NnrethwB_opBm5J9M69sB_oY-nW70rDtuE1gTnve8mB9hmC_qiDjrX_kyCgwqCh8XwcllfsszBhopCyokB5siBom5Brn2Bj5Dp-dqsf17sDzwuB8pJz2c1vsCnvYlxwC9wsC3jKtybxtkB8qJ5iqBthiCprex1M91pB28Olx_Btr5Bju5C6qN_lQjyjBjrgCr1mCzp8ByjD52Jr49Brw_C_zoCz2rB566B9riClqP3jKnijBq02B1jsC71pB15rD7lyB_wLlkwCkxJnlfvkmBi4xC5zhC2gTt0zBm3gDjlWm1W6vV0m0BwtI88Zy9bgopC-6SqnnCz3P6i7BqV8_Q0nlB816B4lS0m0Bo6xC44zCy0MorvB1yoB09K7m1B48qBspRoqgDoV2y0CupRs9uCuohByjsB1tIywsBjhjBy_lD1mG8_hB8riB2yjCkiVqxuBjxJ22rB1i2EpxuBnyiBn4ev1nD77qCz4-CztTph9D7xyC933B64iC3u0Gi75C7g1BruVpxrCwhE_5uBo4el36BnvG9kqBy89CwilBs0lBzhJ65RxysBq-uBn_SxkM34uB25zBmV6i7B03Ui4gC12YshmB5z-Cm73BxqqB2mjBtvJ0wbxhjB616B9qMg2YmhyB7iqB2wuBhpHwhlB45iByskB6pJw7gCk_fozoB41rCgxDwzlCx8eo4e3pjBsq-B9phBmonBtwF65R8k3Btt1Byw0B6mB0rsBtqtB8wrDroF20vFmyfsh6D0vsC-6xC6vqBl7IisgB6qY2wK74xBukdxpHAzqvBg8oBqsMukdjqa6orC3mCm1nB30Zi5Pj1sB287Bq4Di8Xs-egiqCzylBg8oB5wFm1W97_Bvqc5iY91pBxvkC_lQxmqC9yhBvggBj8Gr7mBy6Tt_yBn4e50xB_iI13yB94xBjjuB5iqBqpUxptC5x5BprernpB-_Q368B-4xB702BolOro7BlonB9nrDnn4Cz2qBxo-D96E_4gB9wO9iZ1njDw0UnhSlvX1t3Bp6mC7kR5i7BoyT0nDz25CkuoCzvQukdx1xBs02B7rGq4Nn1djvX18tE9_Qr_cxj9Bzzfzr1DhqlBztTlvpBh2H7n0C84xB1ngB1tCj--Dllf511Cqk_B_v_C4gCh0gBl73BxuVi2Hp_7BzgkBxlnBgwIlq4D2mjBz1mE0vsCzvlC2skCpmoBwkMh-uDkvX5prCtkdtpI7lyBpkvB1_jCrx_C2wKrxjBnlOlp2BhlhCvwe8u7Cp6O8yhBnnuCgsxB2wSwhE1x3B45iBr9Z2szBsqLg8oBy22CymlCi_X0tT08b-hqC16T0wbwpvBgzQq4xCq3-BwpZs7VpnRmrvBs4Gi5P93ey4mE48_Bw6kBqyoB29KrjSixhDzyE7Zt2bs3tBpxGA2jjBgv5Bp8RsrNurQu61B71WwnUmutCg2Y36Ck1nBi8kBzskCutHh4gC-ycxptC9N7_hBytTv2tC69Djyfuj4B9Z2rqB4szB67tB84xBv5LykM96VqqvC_iUm73BhwiBk_Or_4B6_yB05Ex0DutsC8yhBqoqColOy5gDgmhBqkZtuV44No4eiwyB22rB2uT8pJ4xiBox_B9qN6vqB-8FznDr43BskuBztV6_hB8-I0gkBqszBq-dg6Ex3L2urCo1WiqP8sR8z9Dx28B0wYvuEo3oBk4gCqr7Bv9sB6vTvgmClhFr0lBmia4gCu6bj_fuwqBynUgngBp1FylkBuwuC28XvuE8xxBgyhC6w0E-opB8_jBh2H2vgB68qBspM48qBkwyBu0U8y1B2skCozY4i7BprR-8Il8vBo7mBm4B68Zt5jB4isCojKmjhEyukBisgBr0CqqvCgqe42a8nkBooWo0nCy9sBw5wBmu3BhmpCp4Nj4yBo1W_hOuhV9-kC287Blp_CmonBrpM-t7D81H0tTkjcl8Gw0mBqjwDsi-D0gkB0kaw2tC48Si2Hqnd0m0B_rG8vZwhkB88Iw6tC78ImlwBkvXo0kCi4gC9xKqoW4lPk1nBz-6BniG9h6Bw9sB5kRksP7xxC1v7B_t5Ck_OvtoBv_lDn84B4jKzmpEs0lBhmLmvX5sxC94xBh87B-75Bt9F0skClo3Bs9uC4uXqm4DwyG8vZrtSivoB6wKuhV0t7Bm_OgvtDo-uB6-gC06Cw-nB2_jCgxiC47sDwx5Bi5Pw9Zq6mCi8xB8u7Ch94Bgi5B4w9B-lhBs1Jq4Nh_pBskuB2sE0p8B8mwC028B28d81pBAs-dz63Bwj9B3sEs-dhwiBl8Gvh2BprenoQnre1p7Bl8GvntBjrgC758B3jKlwkDglhCpoOmyf1w1B94xBxztBx6Thv3BpumB9uOtkdvsrCgjIv3xB1prB1kkBooW_kb42aivcstmCq9F42a1tQ0_0Ci8uBo1W-h6B0zjBypKvkMt6iCg_wBzrN4jKj4Ywp-C8_9Bo-uB318Bn7mB7gV_oY5m1Bw9sB_pmBoqgDp6L2prBkkrBq9_Cgc8yhB2jWwzlCrzL2isC63Y45iBxhxB6yyB6oaoonBngH6mBh0nBp3-Blp9B45iBt1qB67qCoo0CgriDnwKp-d3wtBkioBtwpCr9uC_-Ws7E59mBl1Wlr8BgpYzg7B62Jp7wC2mjBrm0DshmB98R-rxBmxNgsxBkl2Bwp-Czq_Bs-M3pzB_4gBpyX8sRjwzBhpHrtrB7iqB73rDxwsBhrcvg1B5uK8_Qzu4Byz0B7hqBqoW1hqBlhoCppjBlyfoqG9vItu2Bs-dhg2B2jb7G2jb0vjBmhoCnjmB6zB3tbonnCztbmyfk5kB4mS638Bou3B2oe4i7Bq_LgzQp2ZiywB05J-opB8-c8pJvoZq02Buka06Tx8Kq9uC6qQ2jb76dklwB2jQsj_CvtRs7Vg4c8o6B3lCk_Oq9qBo9wDyoDkyfq4c4_yBj4G--hCg2Ps4N4yaw9sBA6orC68sBukdzoD68Zk01Byqc-by5kCkvkCivoBw2PivoBhpUqoWw7wBqkuBs7H6ljCgrjB-1pB-yoBztTql0B6vqB46gExnUuuM7mB831B68qBsvR0zjB6jnBwzlC41mEuxM858BmiXmqd287BqohBmqxDqquD-MyivBq3-B49qBprNm7ZwkMuvzC_1Yw8nBq7Vk-sB_h5Bi0b_iI2qhByz0B-h5Cn1Wwi3Bko4BwhO_iI0rY48qB-qjB3gCg-pBisgBjjBq3-B4llC4zSopxCm73BkcvuEk-iBk8X0-XniGkpsC8riCu73BsuV24rB8kjD85qC677C2t-C5zBysRsg3Cu81C0p8B4mnBmlf--DksPg6iBg4xC4gyBwxMk7tBys1CsrgDpxuBms1B3l0Cw5qCx9bwl5C5yyBihgCr3-B9va1jb5v8BphmB5miBxwsBnqhC14kD5rKp-uBugtC91YwwrDk8Gqs_Bk_fo5QvuE60oBr0lBw3a42akicuqtBoV62Jk8Vww9B4rjBukdqmwBo7mBmwgBu7Eu3wC-opB-6jBmvGqzpBgiqCsspBwj9B4ywC55R07rD1prBqw9C09Ks9f2xlEggiDimQqruB4vqB4wR0nD02rBii5BmhzB6rzCyiZooW65wCj8GumYvqtB-0QvkMs4dtqtBwqLznDg8iB45iBk1iDznDsylCkioB8nqBllfoowBq7VgltBvkM46xB0wb20_B5zBk7pBmonBygjCtuE0n5Bq7VmsgCvkMgozB29KyvzB52Ju2tB68Z67b62Jwn_C9lhB6q5Bu-Myr7B6_hBm1wBjvXw65Bm_OoujC-4xB-wlB52JulgB0skC6i-CxnUqriE-_Qu1RkvXoqhEniGwiqBk_fioTxnU46W52J-9gCnoWy7Yl_Osv8Bj1nBkz1C2wKu-6BzzjByq7DhjIknuGw3co8qBovGgpwBi7oC86iDnlOunkD62Jm9uC8vZkxazqL2umB0tTyjyC_lQ60H8sR854FgmQwxxBnlOg_mB6siBquQksPs5xB2prB03kCr7EyxmB5vqBhpE9yhBu7ch7oCoxG78ZsprBxv9C3pkBtuEoq0BpoW6tO-ZqvlCqhmBynxCu0lB0nsB22amy1Cr7EsnjBrznD4_qC1zSioqBl4vB2rPp1Fgx0CruV8llC0qLw-2BilhCstkBq-dr9H29K2l7CnqgDkxX5zBmsnB94xB4wQpxuBr9TlonBs0WjlwB7-0B0nD7uyBliXx_2DkpHx_4B9yhBz_uDvtkB58oB4zBr7YhioB_2Qz_0C0y3BlonB87mB7h7C_nch_wBohJq1Fk9pCu3tB0we9iZ8rvC4mSulvCw3c01fzwbyvtB2zSo51Cs-dozgBsoFyi9CtkdyrqBj14Bw3aj8G06ZvjuCiwOgNkniB2szBm6sDp4NgzSwxM265B2mjBqhuCv6kBk6hDs-Mi3sB0v9Co_Yore4juC78I68U","tiny":false,"plate":"藏B"},{"name":"林芝市","d":"~3X892yzFp766jCq-dpsfsn2Bk5D6siBnm5BiopCxokBmlfrszBi8XvcglyC_vqCgriDkrX7mB-hmC2gTove80rDuuEgpY9nW-M59sBgppBl5JoreuhwBskuBq5NiqiEo5H6i7BxgQpoW9stCisgB3gmBmxwCxjD4ljClkrB25zBs1C42a21e01tDuyjB806C_uuB2xlEu5jB6siB85rBk4gC5xB45iB71Yo7mB01OqxuBq6xBstmC7rpBuwuCwnO-iZprbt0lBx94BwxMx5hC0zjBln2BwzlCpVk9hE2uoDqrepuM-vI9j1B2vsCnuUu2-C8j9Bq02BkgO1prB2gyBuuEokhB2szB-niBk_fuooB42a5gYynD7kxBiopCkrRk8XlrTx0Dzk7B4-jDquGsq-B8guBqnnCv5fkioB8noB8o6B6geshmBjH8xyCurbg1pCqnGu0lBow2BhvoBo3xDspvDgn5B85RwhnCqhmB8k-B-xyCoyzCqqvCwoOytkBuiYl4vByvvB0tT6p3Bu2-C-72BA4nhB45iB4ghBsq-BjrD6yyBm5c8-yC5tyBo7mB-xBqoW8onBs3tBlmTmiXgtR8mBqxvBgpYmtqBskuB-yH6mSr6iB8-yCsnC02rBjvfynUt_iE0r1D9t6B6-jD_mfm04CsiWmn4C14egsxBotXjvXspU2mjB2j9B6iqBmndgppB1nhB8yhB-2Mukdr5_Bwt1B8sTq4NughBuqtB-jgBzqLm_U677Con2BjpHs3gC-_Qm_gCvkMkusB5i7B-keirxCmH4szB4liBx0DwwhBh14BgyiD6mB487C35iBgv3B906Cqm-B_iI0isBsuVyiqBj8Gg9vBxz0B69iBlyf2l0B6zBwrftqtB03nDjo4By7jBx3L-s7B2mjBs8tD05zBgwpBgv5Bu5B0gkBohnBq7V2t4CqxuBm4IivoBuqgB8_hBmz4DgpYo7vB_lQ-2gCn7mBsrmCjlwBk7Fw3cinmB-rxBu8S8lyB-v8BunlB8zXo7mBom0B_iI6trBj1nBy-WlqxDpwfv3cq0gBtt1B5gCtwuCgqsCkh5C2xjCgppBgkBAu5qBu_2Di9yC8vZ-7lDs3-B-6vDwqcypUii5BrhSqumBy8Hm4e1xW218C41XqumBu1lBywsBkkB52J0j7BmiX0iU4szBpsDxhErhhE8pJl6oBwnlBjzhB2prBo2gB02rB5oLi2H9t8Dp4NtpdynU_htBy0DtmgCr6mCrpvBvhE_92Bww9B_2mB65RnxhB_4gBhy6E2wK1xuB05kC35eujuCqreu-M11dv0U1uxBmvXp2zByjsBjrBvhEm_rCgkjEytrE2isCq6Dg5gB_1mB4szB-2fgsgBpmQ8h7CquJ7vZgzwByj9Bs6nB8-yC-mxD3prB-xRksPu2kB1gTktnBy9sB28pB8_QkkqBgv5Bz-E-Z0_2D-opBipwDllfg24D3gCoktB65Ry0iDmm6Ex6f875B7nlB0z0B00Fi2H18V716B7olC-1pBn-zDytkB7tOivoB28e2_jC9t8B3isCt40CllfvpN91Y9tnCkxwCs8Hw9sBvscgyhC-ivB6yyBp8H6vqB4vrB24kD2vyBykMw2pBy5kCslhC8pJ8nnB4i7BwiyBtuE-wb-1pBq0_B-lhBghJgqzEz1HivoBzs0Cu99BkyPg8oB2hsCu99B4ppBy0DwvyD-opBolRu0lBzvQo0nCsxqCv6kBmxgB19K8s5BshmBku0BunlBuqtC-lhB2ua7mBu4kCoonB13Qq6mCirN42a9koCu3tBhx4BywsBw_4Bg4xC673B2tCsvgCo1Wy9xCm1WwylByg1Bq8F0wb4-tB4l0CzmRqxuB3kgBmlfi1d05zBszhDnre6mrCu0UmuiBy0D4xvCs3-Bu3oE81pBq0ZwqtBomlC32aiosB6zBi0oBu2-CkhgD4siBsiYs02BphHkkhDow7B48qBs8yBznDu4sB2jbonK-1pBkz7C68Zozap4Nq2jBt61Bm5Y7sRkkxBwuE-knEvw9B0pyBhsgBntDpk_B89iC1wKm8flxwCp_jBrj_CilL_h5ByqpC34zCtlQvxM6kvB_u5B8u7Bj73BzOthV5xW6zB1mxDp7mB9ssBoyOv02B7Zj-2C58qBztoD_rgB1xJjioBphhCkpHv2yB1mjBhmcroFjw5BlonBrhW1wbi6kBp3-By-R7pJi5xBjioBx0XtuEyjgCgv5Bu_vBm_OswmCiioBu63Cn0nCkqgBnoWokd9iZ1gP1skCmziBykM2j4C_rxBsnXt0UwzdhvoBpkqB91pBr_MlyOvyhChlhC12PtqtB8kiBh_wBxq8Bk8Xnr6Cjo4BlrtCt99BvjTipHzmmBvzlChu_Bj1nBlp0BpnnC8iE38qBg5dt-M4qxB1szB57NprekjOzp8Bv_rD1zjB_vH12a_srB3tCpj-ElonBholC7iqB35L3mS_mqB38qB9-Yjo4BzoC9lhBknlBvnlB9sDliXlm5B3siB0rBx89Cq0oD3pa6yBx0D2y1Bsxds08B91pB2jkBqlO0smBx3L-5pBhsgBm3R-8Isw8Cgi5BivoBtxMwwb9o6B0uFjvXq2UqoW074B_7oB6gZ_0pCl8iCpumB2skBooWop8Bp-dgwjBt2-Cq9F98I4s2Bmyfs9hBthV65vD38qBokTooWgpvCh14B8rlBzqL6klBy9bq7qBo9wDv9S8Zi6nC-yhB6-C-lhBm-kB5vqBoiuB5pauu8BtuE6-7Cq-ds6WxgkBkqU2jb2ixBhi5BondjrgCr1Q5zBtrmBzwb76jBlqxD-yzBn63C2u3C7uqCqz7Cj14B4pX_iIo7WhlhCytbh5Pgj_C187Bl_K1jb7s-CykMlwqBnrvBxgdz2rB2rRz6Tv7zBjlwBtpkCnnnCzrmB7o6BniPt3tB6tY74iC_-C7vZ7_czm0BxiH9opBv54Cj1nBhyE12rB18d9uqChic9rxBsmQvm2Chr6Cp-dzhwCp3-Bj_hBxwsBr2xBr02BlsGpoF9wZzz0Br2FruVw2X_oYps7CvzlCpwmDvt1BvrTp02BwqbkpHkshCxj9BmjEx7uE382B3pazvrDq1Fz07BruVnkdnqgDw0Dhi5B6lfh14BkiMz-lE_xJ7lyB2ptBzi9CukBvzlCx5OrmnD1hgDnu3B5oCjsP5ozC7lyBrrsBhvoB6hR71pBp9Ktz2Cu33Bzi9C1kLn2gEunwBpypFu9oD_jjEms-BnvhF85qBn3vCw0sB_rxBkkpCxtkBo0-Ej4vB480B3mjB8ggDpxuBiqwCx_0C071BnzpEqi5B5_tG0xzDzllD-va7qkEo7zCnz4D24vDx4mE0pyBtgmC4sxB_mrEuyvBl3gDywgC37nIok7D5u7Cv3N1_jCi2mBz_0ChlJ5u7C0oYph3BloQ118C2pKn-uB8z6BzgkBpnexqL53zB_1Yv0Z6_hB_hjC028B12rB8w0E1pjE81pB7jMprex_iB1jb07OhioB_khBgmQppiD8o6B5ovDt61B9ikB6zBz9sDt99Bj7-E975B9_uBxz0Bi8D516BzphBx6Tl_1Cnx_Bz6-ChsgBtjWw3c7h4BvkMntwCk_O19cthV_x3B0tTj_jB5pJjosC_xhCzib906C7kmD_0pC7wzDnyOtw0BjuoCqnFx_lDz-H3yjCl9ZtnlB_swBr7Evt6CliXpnjCoretwiBp7V7z3BsuVz39BjsP3huCxz0B7ia5siBv-uBx3Lxx8BpumBvrB55R9ukCn7mBugMxz0Brl4C77qCs_3Bp-djuFr8_Dg4a98I79pBrkuB9iQ975BgrXlonBx5Grg3CmhT906C56I0nDh2rC_wyD37bl-_B2rN32alxQ1mjB9xsCtx4F2sD_tqDyx0Bp8wEvwJxmlCg8Kns5Er6ZpoWjgMr3tBkiVhywB9n0CvxMm4Q12rBz9Ttw9Bmvfz9bkk2BtxMkgmC7_hBqpJ7h7CxwJjpH_1pBr3tBx_5Br9uC1gHjwyEj3mBlyO-hVn4e7va5-jD_otBhioBjqjBv3cnHt0lBg7zBrrNkixCh_f6y2BjyfgzN_tqD3mvDthV_63Ck4vBx00Cq63Cz2gC48qBwxxB-lhBu1Mo1WjnfgpYw7pBwzlC6mYskuBvnT6ljCi6gBg8oBz1rBq4Nts0Cs-dr20B05zBhooB8lyB-c6_yBz2wCz6Tj9oBipYxlgCsxdj_1Eqk_BluqB2v7BnilCorvBlyWmhoChmF6yyBl_nCimQjthC867D_q0D4par13ClvGjmnCg8oBnnyBiopCyV2mjBt4Py9bji4B5vqBrxhB8mBri1C9opBlv4Bi2H19sCygkB35nBjvXnn3C5vqB51oBzqLrvhBp3-Bn2Wn0nC1rgDq7VnysCr3tBn__B1_jCt4rBv0Ujzbrn2Bh4IzgkB78Yv6kBqzzBlrvBpyBtkd4x4Bl-_BztJ35iB-_K94xBsowB9-hCjrBrhmB51vC9hqC7_K31rCyspCrq-B36Ql4vB-wezp8B0qrD7mBmj9B_rgB-qV19Kq8xBz5kCv0bx6Tz6sCq7VrqeqiGhx0Dut1Bj7-BytkB7xlCxwsBno_BwhE19zDtkdv_Kh14BiqXz9b73iBjuoCxgCv3c9ksB9hqCr_K9opBmiI72J4zuBpxuBikoB12ajmJzjsBznqD7lyBj4zBh3iEnzhBvnUtnPuxMvp1BvkMtwXy6Tr8rCw3czoG028BwyhBilwBhrBuz2C5t8Bm-_Bts4BwjuC2wbu0UnmtBwzlC52oBu3tB71C-yQhklBphmB5wM19KlidkioBtwd-M7yYy89C7q6B02rB26ckh5C95Y65Rnk1CukdtV4wKz8hCwg1BjpjB09bprzB9_Qj0oBolO_zPp1FpwkC4jK9j7Bp4NzorB6vqB7kLgppBwxc-n6CpnCy0Dl-tBx9bnje68Z9hS4yjCoxcuxMr9Ix3L1jnCgsxB92gDy6T5jDw3cr41Ch5PvimB3prBvwkBq7mBp3pD65R_nUw89Crve4yjCurTipYv0xC3gC72-By6TrgY81pB94D01tDuokCg2Yj2iBmhoCqyVp1F285DmvGs-sBmvXo2S8h7Cisbq7VwvW7mBo_uB45iBi3aunlBuixC4mjB-9S0skC_hpCqk_BntlB0m0Bv_wBi2HxiuBut1B_xDqnnCgn9Bsj_CrVompEq_sE19KwutB9lhBkzP2tCq1qC-75Bu6wBwr3Ey74Bq7mBnrFoumBgygBwvuD49KqumBj9jBw6kBp2Iu0lB2zuB-g7Dl_W2_jCy5iBg5gBrvnBq-uBhmV2isCwsPo1WvrnCo7mBzgGm55EsosC4l0CmkFy9b33UjpHrzuB42al79CiywBgrD42axic-4xBtV2mjB7zXgjIx7sCthVpsqC4rkDhu3Bq1FtkP","tiny":false,"plate":"藏G"},{"name":"山南市","d":"~zN0qvqsFnm7mhCou3Bq5hBwzlCwupCuhV8hkBo7mBi8O8riCnjfwm2C6qI6-yC_ya6_yBhoiBs0lBomOiywB3x4BisgBl9JsrNzwmB-3iD9r1BkuoCisD-lhBuya64_H57wBstmC_ycy6Tz4hB-xyC_oN27sDrlrCkioB70Ht7EputB-1pB6wG4i7BnwlC8lyB_rD22rB98mBukd_l2B-06ClgxBwkM4iR2u9Dv7Qg_wBqsOm73Bw_uB8vZ5zFskuB88dwg1BzVqxuB9s2B0p8B51U0o-DzzqCs3tBtstBm4vBgrVmrvBluUo0nC9jBh5PwqmCsrN2ilBg5gB27Hi8Xr_lBi8oBm5KwnUo8mB2_jCn5K62JpvqBou3B8iI25zBx-jBmlfqoNooW5k2Bou3BhnU6xjDi9L0gkBuygBunlBhkgB-9yD87S06Tmgf8xyC4uLg8oB04wBm73BxiRo0nCq1do7mBxltBo0nCn6rBm3gD27buxdpoN8vZtkrB02rB6wR0qLljyBm73Bj1zBwkM53c2wbisZo63Cv4eoiG1zbhsgB38iCukd1_rBvhEhk_C71pB_z3BynDhkzB2jb3lUqrert3Cw3c-ksBkuoCygC09b83iBi14BhqXukdw_KvhE29zDywsBoo_BxtkB8xlCtt1Bk7-BpiGix0Dp7Vsqey6T06sC05kCw0b29Kp8xBgsgB9qV8mBlj9B0p8BzqrDm4vB9wesq-B46Q41rCxspC-hqC8_KshmB61vC--hCkrB-4xBrowB45iB9_Km-_B0tJukd3x4BmrvBqyBw6kBpzzB0gkB88Ysn2Bi4Iw0Ukzb2_jCu4rBs3tBo__Bp7VoysCo0nC2rgDq3-Bo2W0qLsvhB6vqB61oBkvXon3CxgkB45nBh2H29sC-opBmv4B7mBsi1C6vqBsxhBx9bki4B1mjBu4PhopCxV_7oBonyBmvGkmnC3pas13C767Dgr0DhmQkthC5yyBm_nClhoCimFnrvBmyW1v7BoilCpk_BmuqBrxdk_1EhpYylgC06Tk9oB5_yB02wC7lyB9cz5zBiooBr-ds20Bp4Nus0C_7oB01rB5ljCh6gBrkuBwnTvzlC5mY_oYv7pBn1Wknf9lhBt1M38qBvxxBp63C02gCj4vBy00CuhVg73CguqD4mvDkyf_yNi_f5y2BsrNjixCu0lB_6zBw3coHiioBkqjB6-jDgptBo4e8vamyO9hVkwyEk3mBs9uC2gHs3tBy_5BkpHg2pB8h7CywJ8_hBppJuxMjgmC09bjk2Buw9Blvf22rB09TwxMl4QiywB-n0Cs3tBjiVqoWkgMos5Es6ZymlC_7Kq8wEwwJguqDxx0Bux4F1sD2mjB-xsC42amxQm-_B1rNgxyD47bznDi2rC-06C66Isg3ClhTmonBy5G-75B_qXskuB-iQ-8I89pBs8_D_3aq-dkuF87qCr_3Byz0Bsl4Co7mBtgM65R-ukCqumBwrBy3Lyx8B6siBw-uByz0B8iaksP4huCruV039Bq7V8z3BnreuwiBmiXqnjCs7Ewt6CunlBgtwB4yjCm9Zy_lD0-HkuoCpnFoyOuw0Bg1pC8wzD-06C8kmDgyhC0ib6pJkosCztTk_jBuhVgy3Bj_O29cwkMotwCv3c8h4BisgBujWox_B06-Cy6Tm_1C616B0phByz0Bh8D-75B-_uBu99Bk7-E5zB09sDu61B-ikB7o6B6ovD_lQqpiDiioBglhB2jbz7Oqrey_iB71pB8jM7w0E2pjEz28B22rB5_hBgijCg2Yw0ZyqL63zB0gkBqne5rzCy_-Bzm0Bu9qCz84H21vItynE065D9jjE8lsFn9wDixnE9iZipqBn1Fqv_G_vIyr4B_-wBqvuBp5oEw7Vrq-Bwicxv9CykhCh4xCk_rBnwwDoioBj4nM6knB7hnIyggBh4sH8y8Bvy2D5wIj0pD5xiBlsqFh5iBzzvGmxrBhi5B_-RhpzF9gmDj_fnkKp5oEk9G706Cq3RvsmDm9sBl8yFu4rBjt5D66EtpvD4tS_yrF4kzB3guFkyiBksPpkuDroFx84Bw0Ux4oCrhmB771Bt7Ep_lBh_fvugBv0U738Bp3-Bpnazwb1j7B16ClmiDgmQhre_iIxsrCko4BrgzB06T_orDk1nB3i9B6ljC73Tl-_BzrlEnu3Bh6nExz0B99-Cllf_8Zn1WjnlC5n8DiiY1-0D3irB1i9C_jPvmlC02TjxhD62pBzskCrxKnn4Crx2Bx6T5tkBp6mCz8Dpre72xBxz0Bn4Vv6kB15rC-lhB9k6BhvoBlqgC8sRvn2B4rkD5g-CmiXz75BksPvjvDhpY5yxC58ZjkhBr9uC-oKt99BvhSooWhkmCs-d79Nw89C-rB4wK74c7vZh2yBzjsBtxU9-hCi-at7E7uqBnnnCn4xB975Bl-Sk8GlrtC7iqB5tdlvG13pB_h5Bi8Dh5P3rb1k2Ej8pCv3cn5jB15zB2wHq1FkmvBv9sB-3hB5_hB2vrCjioBs8qBxmlC1jrB5hsD4oxBqlOm4pB91pBiq2BgmQ6_mCnk_B-unC3zS6rmBxmlCnd5u7C_4UlwhEtpmDo1Wv8vCv3cj7oBx28Bu3X_kyCpzOpt3ClzwBhopCxrkDt0U9skC5pa0iMlkwCzxez8sCzt0Bnz4D0voCt0lB8-Ch14BgoxBzjsBn4zB50rD35oB3_jC2mnBhywBliH5_hBrjjBrmnDivFhsgBl6_Bnn4Cn2_C5_hBrgFjvX90xBzv9C0oU1v7BznFzz0B5snB2wb91mDqrNvi4C8lyBn7kE55Rtzai2HtvhCvr3E6VrxdkzVr7V97c62Jz01Bz2rBuhHt0lBt-0BqiG9j4BtuVpj7DohoClzmBu0U7-drrNzqwE9yQ36-BtnlB5opB5i7BjvM2jbpowC87qCxwrBy0D_ham-_Bpm4Bo7mBt5G8sRn04Br7VprqB2zjB7yxBisgBs5SiioBtsrChpHpjpCxj9Bx8jE-_Q9__Bv6kBjuT88Ilr2CqxuBr1ak5Pj99B75R3ltB2zjB_8O0jsB7z0B5zB9m_Bn7mBxywCwkMl1hC68Ztl4B8iqBt0F287BploCkvXtvgD1wK7mX64iC9tnBsuVnyqC","tiny":false,"plate":"藏C"},{"name":"那曲市","d":"~1oBwi130F75osoC35iBs9ZvhE2x3B_rxB1wS7yhBonuC7u7Cq6OilhCwweolOmp2B1wKsxjB2_jCsx_C8lyBqkvBukdupIjvX6prCvkMi-uD1skCqmoBzvsC0vlC1mjB01mE_vImq4D0gkBylnBh2Hq_7Bm73ByuV3gCi0gBpk_Bgw_Cmlf611C2tCk--D74xB2ngBi2H8n0C0tTmvpB0r1DiqlByj9B0zf-_Qs_ckvX28tEp4No1dr02B8rGtkdy1xBjuoC0vQznD025C6i7BnyTq6mC8kRmvX2t3Bv0UohS-iZ2njDg5gB-wOyo-D-6Eon4C02qBmonB-nrDnlOso7B94xB802B9_Q468BqresnpByptC6x5B6iqBppU-4xBkjuBgjI23yBo4e60xBx6Tu_yBk8Gs7mB-yhBwggBgmQymqC-1pByvkCwqc6iYl1W-7_B_7oB6wF_hqC0ylBh8Xr-e187Bp4Dh5Pk1sBl1nB40Z5orC4mCtkdkqa_7oBpsMA0qvBtkdypH1wK84xBhsgB5qY5vqBm7IzvsC96xClyfrh6DsoF10vFuqtB7wrD5mBzrsBut1Bxw0B55R7k3BlonBuwFrq-B-phBn4e4pjBvzlCy8e31rC_wDj_fnzoB5pJv7gC35iBxskBipHvhlB8iqB1wuB_1YlhyB516B-qMzwbyhjB1mjBuvJl73ByqqBrhmB6z-Ch4gC22Y5i7Bz3U15zBlVykM44uBp-uBo_S55RyysBr0lB0hJx89CvilBovG-kqBn4em36BvhEg6uBsuVqxrCh75C8g1B54iC4u0G8xyC-33B0tTqh9D87qC04-Co4ew1nDqxuBoyiB12rB2i2EpxuBkxJ1yjCjiV7_hB7riBx_lD2mGxwsBkhjBxjsB2tIr9uCtohB1y0CtpRnqgDnV38qBrpRz9K8m1BnrvB2yoB34zCx0Mzm0Bn6xC716B3lS7_QznlB5i7BpVpnnC03P_npC96S78Zx9bzm0BvtIl1W5vVl3gDklW1gTu0zBh4xC6zhColfwkmBmkwCjxJ8lyBgxL81pB25rDp02B2jsC4jKoijB-riCmqP02rB666Bsw_Cg0oC62Js49B0p8BxjDkrgCs1mCgmQkyjBku5C5qNmx_Bur5B-1pB18Oqrey1M6iqBuhiCytkB7qJ4jKuybmxwC-wsC2vsCovY7pJ02c27sD0wuBp1FukP3rkDiu3BuhVqsqC_iIy7sC1mjB8zX94xBuV32ayichywB_qD32am79CkpHszuBx9b43U3l0ClkFl55ErosCn7mB0gGn1WwrnC1isCvsPp-uBimV_4gBsvnB1_jCx5iB9g7Dm_Wt0lB1zuBv6kBq2IpumBk9jBvvuD39KnumB_xgBp7mBorFvr3Ex74B975Bt6wB1tCp1qC-lhBjzP29KvutBnmpEp_sErj_CsVpnnC_m9Btt1BgyDh2HyiuBzm0Bw_wBpk_BotlBzskCgipC3mjB99StnlBtixC35iBh3a8mBn_uBp7VvvW7h7ChsblvXn2SlvGr-sBq1F185DlhoCpyV_1Yk2iBz1tDtokC71pB-4Dx6TsgY4gC82-BhpYw0xC3yjCtrTv89Csve55RgoUp7mBq3pD4prBwwkBi5PwimBv3cs41Cx6T6jD_rxB-2gDy3L2jnCtxMs9I3yjCnxc58Z-hSy9bojex0Dm-tB9n6CqnC_opBvxc5vqB8kLq4N0orB3jK-j7Bq1FqwkCnlOg0PjlwB3olBt61Bj0R93iD-6Pxs1Ct-OhqiEx4zB_hqC7jD1zSq2jBvy2DlhlB7iqB32mCpnnC1ymBtkdAthV0wzBrxdotVrkuB-mgF1prBtnCpoWqvflg5D_-pBhopCo22BhrxC5zNhsgBgilB5vqBpgCjsPt3wDh14BzlqB4jK_j7B1_jCt_Y7riC82M9_QthqCjpHp8lDm_O38pBx6T37sC4mSl4kBrhmBlsVpxuB-9U5_hBtiiB16Cv0pBg8oBqO29Krx0B6rzCjpmB4l0C3kZ94xBj5kD96qD30vE3klExnoCx9b1mmC2wK_itBh5Pvp3Bhu5Cup7Bzp8B2xFz8sCq_5BnqgDm1qB_-wBouKxs1Cp1MlyfxmwCl73Bh8Yx28B1xFoyOtyyD75Rz48CjrgC7xiC58Zh-2CgjIj2yCxqcj5mB3zBjw_EzgkBvyY7sRv9vC62Jp2Th3iEn_gBx6T45vBh14BvpJp9_CuzrB35iB1qc_-wB5wH32a5wiBlonB0uXlyO4vsB-4gBun5Co0nC4wqB_rgBo8lB1vsCmke0gkB8raj_f0hgCzm0BozariwEzt8Cq7Vrp0B9opB6uftkdrpN4gCtnkC34zC53oD3v7BlvVx28BmzuC_n6Cl8-Bz5kClhTjxwCm5ajsPyssCp02BuuiCvhEq6kDv0U271BpumB-u5Et99Bi5nF5k0Dqx_LujuCkk9F45iB2puBlu3B82YvlnEithE1isC71GluoCs7kC187BliYp1F09zBpnnCytdh8Xk8fy3L4jjCx6Tm0yBrkuB05F9opBhlqBhi5Bh5Bjo4BstXp9uC2zPt3tBspqC55R67wEp-uB07oBy0Dk32B_xhC8o0B9vI6u_Bn0nC0k1D9vIq-9BvzlCq5By0D4qjC1wbu-oCp6mC0ugB5u7Cj6Uj8Xhjdjo4B60Nrn2B5hoBv6kB1vGp-dx3qB98Il52C3zShme1isC1pf3parj-C4paz6mC5_hB_l5BpnnCv_gCllfq7mB9xyCs4Sh_florCznDjp-Bn4e9nG7lyB0-nB5u7C5pSnx_B598Bx3L81d_7oBm8X1zjBrmuB3orC56oBhpYm2G3rkDrwQrxdyhM7_hBgh8Btw9BpyD7iqBjgbl73BxttCpren9G7yhBsqajuoCksLvjuCz_1Bt-Mzx7BnnnCukmBjsP0xc35iBp7Tt99Box1BnvGyriBzu9D_1E7o6Br-O7_hBkz_B15zBslN5_hBw4mC77qC9z_B7iqBuhKllf1xY3pa-3S6mBk4rBhhqDlzJzwb31bzt_Fv4Wxv9Cw0TztT0z9Brn2BuzuCv2tCwvdx0Dgu9B7lyBghuBtuEi1qChvoBgnkB34zC19qBv0U54lBm_O_soCroF14nBooWphd0nDv09B32az22B5yyBjoftqtB_5HjsPh--BhvoB1iUl3gDzwShopCyuCx28Bkz4C12rB5qatgmCsre32avlNzwb7iqCn3vChzmBl73B91Et-Mj83Ch14BhnsEn-uB0uE38qBqnnB716BvsT52J17dx8sC5nI5ljC6_kBp63CnoM5iqBhvxB3isCmvzB91YpxiBv_2Dw95D9lhB1nGpk_B_gtB7riC2yJ7uqC1l8BxmlCrrH1jbstdhsgBl1lB_7oB6nI_oYnqkBu0Utv7Bh14BvhUq-dv4sBs4N_q-Bx51C3m9B-yhB5i-Bt0lBz8E_1YnznBn7mBqrRruVj9Sn7mBurVrtmCv9ez9bk9U9vIospBrq-BvokB5rzC21Ihu5C_8OxmlCtoqB3v7Bg6lB7mBl2a5iqBlz1B2tC9ylCkvX78mBh2H_lyFx28Bt39B12rBnzgCzwb3njCyz0B1u2DlvG7nlE3jKz1lB3mjB_ndtw9BsqDpumBovkCzm0B4oX_iI4j_CtuVo2qDvj9Bw3bl4vB4y-B3i7Bs7cjo4BhHvxMg_fz2rBl7mB4jK5pZqqvCn-pB48qB_0tC45iBh6oB_yQ1ohEw6kBv0zBmyf77Gj3xDx6UhhqDo9oCpt3CuxD_vjFmryE4zBysc-75Bm7jDqreq8CkyfyksClvGktoB2jb07sB_iIg8e3isCq8Ky6kBg1uBugmC64jB4rkDvjB75R1qhB1tC5vvEmhoC14FoyOg7mCjpH274C71pBknWoiG8qxBv0Uyy5BrhmB-qP8mB2ne-xyCycut1B3k_BksPmgOi8XukgFtuE0w2Bh_f91MnonBv79Blu3B_4FzgkB7o2Bn9_C2iwCxwsBvviB3wKgm9Br9uC4xB3pa_-iChvoB28Gh14B4huB2mjBqm8DskuBu_uBnx_BlH15zBx6ZzzjB8pqB3tCgqoB7pkFjxoBmonB6y-Bww9BosT5_yByxoBx6T9yNv9sBrngD1zjBh1vBwuEr4yB1u9D6oc1isCnzZwnUxpsBh8Xv75B68Z9puC5yyBlwuC42anrf1mjBv55BroFnuyCi_fj4lCn-uB5wxB_iIrpxBtnlB7tKpumB9j0C7_hBh_TkpHv9xB_oYnxkC-Ml_tD1jbhhmCx0Dx9-B9hqCv3Nzi9CnlzBxmlC59yBx3Lx2wBk_O79gDhlwB9joCjpH5-e8pJz0xD_vI7mqB74xBp0ZtuV_ovBt_2D-iW516B_vcxr3EjuTjyfrjlB1isCpc9hqCzlZ4zB3z7BhsPrgPjwyEzyM7o6Bzg-B9xyCz3FpxuBp4hBjuoCplXthV9hWtwuC_mPjioBz0rC9vIpw9B3v7BhsrCipYtusC3h9D3jxB1mjBkvJznD9rgB9xhCtrtBynDvtzC118C7pkBzm0Bgl_BphmBwzRhrxC1-xBh2HpwxB12rBzuqB5mB9nzB_kyC9udxwsBx1oBvg1Bp_BlhoCizlBpoW1-Dl4vBj__BwxM516Bg8oBpugDhpYxmsCyhEhk-BxnU7qRm73B_74Ci_f7-T3jKhqjBzjsBzpsBimQr_6B1gT3x2E94xBzx9Bv51C3j0B7vZv39BroF776B0m0Br64CgsxB1-rBgi5BjvqD2vsCh65C0tT_pnD2isC9w5Fx3Lpn-C-rxB_swBpoF1-vBgsgBlupC88Z_iXiqiE7_mBy6TtwS-riCpgxDq02B9oyBsj_Cive8-yC3gU6xjD5lxBs3-B370B8uqC_-Q06uFnikCohoCt2mB44_H9mP0y0ClowB-iZhslB-75BjmtBq4NxvuB6x0DvpxBgi5B-xEkvX1yW0skC558DvhEluSpt3CrjpCp4Nvyeq7V93_B8_hB5qwBx9b9hyBg8oBz7hCqqvCj_e6pJ5xuBj4vB72wBytkBxj2BsxdlypCwg1BpimB8mBp6qBlt5DlsShhqD6ujB1szBpxMthVrrX2tCh0oDs-dv0QznDti0BirxCl7QwsmD9osBm3gD3h_But1B92Ji_wB3vvBsxdn3BAxpzCgmQhk-Bst3Cj4-B616B_iP9yhBz8RjyfhhjCvg1B7loC-_Q10mCnyOj6jFr0lBtm4Cr6mC1U94xBz-vB9yQv4jE2v7Bhn3C6zB_yuCwm2C1wiDkyfxmvBuuE7ppDh14B9u7D_4gBhpfgzQjoyCz_0Cn1jC-Mnm9Dq4N9z5C5siBxztCzm0B9gsBpxuBvmuChpHxz3Ek8Gvl_BipY_s2B0m0BrunC9Zjm9BjsPrtqB1szBjuX3prBpnoC377C34nC9-hCriL7xjD10rBvj9BtqPnlOpviB6pJnixCmxwCrvuC-hqC1hwBwxMz5yBmonBvmsBzzjBvsuC3gCp31Bk1nBrlnDq02B9xzB0m0B5iyCu61B9whEoyO33tDl-_Bx7Lok_BromDwxM_1xCqkuBrg8CmxwCt17Dz6Cl3lCiioBn15Bp3-Bl2zDlvG3kgC0gTll0CjsPnk1BtqtB93xB48qB3xa44zCx2VsoF_ukCoqgDtjGn4etqW71pB1t8CplOvzkC0nDzthCivoBnnyCm-_B9qTn-uB7oa8sR5spB3wKlqtCo-uBztqB85R984Bxg1B3hS3mS_soCpt3Cp5mDj14B_9C78I_7sB3szBnjyBzvsCx4Qj4gC3l0BwxM5utBpqvCv06B9Ml2uBoumBn0kBkpH1wmC2skC_ovCg2Hro0C45iBrg4B22rBnmJi5Pv8wB45iBt0F4gChrkBj1nBzg-BwnUrz0B-ZjouCspvDjySqk_BlrvB-M9hVymlC0hL6rzC7uG4yjC1k3C8riCrxDou3Bp4cmu3Bg7es3-ButFgsgBnnyBsvwEisJ4o8ChgUs7E36ewm2Co1BgmQtysB6vqBxiHmlfxg4B-75B3zKyl2DuiM8lyBzrT-iZ215B-lhB03cw2tCl9HqxuB9x2Bo4ep1Bg_wBtoqB041Dsna8o6Bxgfk14Bsna64iColEmiXzjgCq3-B9p2BuhhG96V-opBr4T4_jC3g6B22ajo7Bi_wB2xOi-wC9hci2H02Ss02By5PnvGk2xB6paqltCw89C4zF0ylD4tVm3gDv_oB8w0EhgaugmCp-donnCspXk4gC_hM-8InxYq3-BssP00-ErhW2isC51hB4zSnzvBukdtqTqxuBigQyknFvsK-xyCy2S-4xB9vS02rBtvnBuwuC4tLw6kB5_vBo3vC1jDuz2C-ya2isC8nB7sR5yqB2prBvyPuq-B6hX2-0DhyUmyO01nBkioBssqB2jb47Byl2Dl-jBo-uB6uci8oB0lvB09Ki-3Ck9hE0uwB-1pBuugBw6kBk_3B52Jy8W0jsBm-Ss0lBq8qBs-d0agpYvknBwxM71_BgopCtimBuq-BkiMi4gCx6f48qBj5Ew9sBqjwCs-d-pXoqgD4jI2v7BujX4zS-1bq9_CoydyqLmqmBshmB8nf05kCx6eugmCq1Gi4gCx5wC08sCosrC-opBohnC-xyChkNqqvCi0UoqgD-4kCsv_Ds4qD8iqBimTqvhF49kBiioB0smBgppB2a2jbw1ZwqcrvLskuB0xb_h5Bq7wB9yhBykIhpHikkBl-_Bo-a7rzCwoGxs1C-9V7-yC44ItgmCzkWxwsBl1d7vZyp_B6i7B-j2Bh5Poq6BgmQgwiB5pa8ytBwxM6piBqt3C8vmB8yhB98G2llDi_wB1tT8rR2zjBo3mBsn2B5mJ-opBgyMi_wB3jHq6mCq9YixhDxkDuq-BzwUo0nCh9GuqtBgtfp-d-ngB5jKmi7B12a68T2jbqmwBznD-8gB187B2rMmvGi4uBjvXk9xBimQgn4DvnlBmlQipYmotCskuBkmyBj_f-8rBzskC_iGxqc0goDoonBwyxCg8oBv6MmrvBsy4B9opB-pGtnlB6o-B51rC-71C1szBzmYtwuC41dnk_BiihCrhmBqUp3-Bu7gB187BpvFx3Ls4mB-lhBgowB7iqBkovCyqc66fw9sBtoB7yhBsisBhi5Bw1Uvg1BkrpBh5PgkhBiywB6ikB2zS2nyBshmBuuuBsxdynoC-1pBm5d-kyCi3Jy6Tkqcr7EwvpD55R-x3C5pa0tW-_QiiXpreug8EwqtBw-0B7pJsrfm04CmyGh2HmhWglhCh6D-06C5_4BuhVvlcymlCw4mBq9uC5ppBgyhCi9sBu7Eo7yBjvX22T2_jCglf4jK0hyCkyfmzY_3xC4lfgjIigVz2rBu7qBjsPk84B5i7Bx3MtxM80V_u5B6xQq1Fy1qB7vZk3Wy9bmn3Bl1Wi6lB8yhBw7pBy28BkkTqoWh0K2jbg9c7pJi51B7yhBq1Y-MqusBq6mCw33Br7E-ooDu-Ms3pBz6T6qZuxd4isB98IqsxCr0lB4v1Bk4vBw7alvGkvhBkioBy2eore7uH88Z8ljCtz2CggzCgpY4gjCl4e-s4CgjIsz4B_opBqyY0tTinyB775B0zoB_rxB14F_iIwthCvm2CrsSv6kBmoNh8XmmuBhywBujU-Mog5C71pBqoTi_fyjdwt1Bs77C4mSuqzCu61Bu7Vi_fk3gCg_hC67hBznD0iT0p8B4orC-xyC99H-rxBgokB-_Q-ozB02rBgqTu-Mk9hB-4xBnwEksPi2bxqcuz3B_4gB2mgB62Jy3nBqk_B3Num2CsnjBv0D2t0B05zB63hBnre2opBi5PupY9lhBoqrDgjIu4gCgyhCknyC0llD60f0tTksTgzQwn-Dm4ewzT8g9Eg9tBkrgCyqH-4xBoofqlpFyniI--hC4kjC-opBg3J2mjBw5lBiwjFtnLgi5ByqyBiywB0gLy51Csu-BqnnCiv-Byh_E2_sD6orCx9O6k0Dmz_B-hqC02G6rzC5wR2mjBqnyC65Rx19Bmyf5kXmlfinI2xlEhhL8lyB2k0B4ljCz1gBs53Dwp4Csxd41D9Mt5kBklwBl24B09bg8Q8_QnysBqumBhzCukdlvjB0p8BizCgriD6ksCmt5Du6S0p8BgwrBmonB2bsuVmhgBy9sBhxRmvG9qpB8iqB10dyylDgvLm4vBsq2BvxMmkU-75B2xjC00-Egj4B-Mwqe0gkBkjW-xyC47N2zSwtf0gkB88Dwt1B89yB6_hB-zK6palkeq02BwlPkioBupoDmhoC5vLniG4ywBm73BgxlB6_hBshoCkyfmwnB6ljC71IgmQ3lZko4BssCxnDj3iB2jbhkbui_D9G2jb52iB816BxvQ8pJy7X24kDy9Q6mBokWiywBy8kBniGgisB9-hC04qBo4e4kWruVs51Co-uB2kvBo1W5_J-opBstoBqnnCr3V4mSzurB8iqBpoD42aksb48qB14Yr7ErjiB60rDwnmB64zCtumB64iCuyvB0zjBxlC2zjB6jY8h7C03Bi14B_nX4mSstjBwkd5mKkiXmzbu99BtiaoonB94tCqxuB45bsg3C2qYi4gC4y0Bk4gCplWghqDw4qCwhExwf4_jCikOk4vB1mjB6_yBusMunlBx3Q6siBz1rBo7mB4mPqoFiwnCqxuB47UxqLoysBwtkBso_Cg5gB6-L6i7B9zW2gT5oX8-yC8iGm4ehw6B2skCyriB-u5Bh8Py9sByz0CswuCmxQynUmliB52J0rzB616B28U4o8Cy-oD05zBnvqC--hCtnKgmhB6rOgpY6r_By0Duq3Bm4vB8pBw3cix-B2mjBh4XiioB-b6siBz0iByv9C_6zB-75BtzpDm73BogF2y0Cv7WmkwC0xV4x0D4jwB62Jqx8BywsB-7W85Rw-5B5zBmpvBuhVrkVm73B0hDsxdkmYo4ehkhB0p8B1-Sw6kBkj5B6siBh7HukdygnBivoBn4GivoBrhxB0vsCkyQw0U83jBy5kCyzfisgBxhxB6yyB_GksPjrhBvnUr0ds0lBlsrCk7oCoiNu0Uh6O218C4ngBwhE34mB83zD76d42auvZkyfzxhCtxM_xa0zjBtkpC2gTpnKgi5BkmxCgv5B1qVz6C90qCsuVv9I-1Yy0gBwqtBzuU25zB86M-xhC_hmCsn2BxzC52J1kY6mSr4zB4pazoXqxuBg-_B2llDy2mCroFgpX-75B-Nk1nB2imBksPwl9Bwt1BitMtkdghU0nDwxmByB38ivQ8nnvD38qB-gsE74iCs-TywsB0lhC91Y8wN_Mk9rBx9bgliB7lyB7wPzwbkliB8pJ8p4C9iZq4P38qB0kkC9vZjxT9opButa1mjB5tOolO5zsB_pzEs_R_oY0tSxptClvlCy3L5ziBq8wEy-f-1Yrr6B9iZpy2B5yyB7pkCh8Xv7Miu5C15kB42a61pB2prBo8C0qL5zjCh8XjmMxkMn-8Bx5kCu7Kp9_CxttBx1tD79Vz28BnVo1W7xhEyqc5xco3vCtouBsxdymE6pajhnCq-dgmIuz2Cpxc-4xBg-NivoBzlK6vqB0nVgkyDqiJmvXghTqhmB7jY0m0B05UskuB6quG","tiny":false,"plate":"藏E"},{"name":"阿里地区","d":"~0lBuyqlkF3tv5vC-Mm2uBqqvCw06BvxM6utBk4gC4l0B0vsCy4Q4szBojyB88Ig8sBk14Bg-Cqt3Cq5mD4mSgtoCyg1B4hS75R-84Bn-uB0tqB4wKmqtC7sR6spBo-uB8oal-_B-qThvoBonyCznD0thCqlOwzkC81pB2t8Co4euqWnqgDujGroFgvkC34zCy2V38qB4xauqtB-3xBksPok1BzgTml0CmvG4kgCq3-Bm2zDhioBo15B06Cm3lClxwCu17DpkuBsg8CvxMg2xCnk_BsomDm-_By7LnyO43tDt61B-whEzm0B6iyCp02B-xzBj1nBslnD4gCq31B0zjBwsuClonBwmsBvxM05yB9hqC2hwBlxwCsvuC5pJoixColOqviBwj9BuqP8xjD20rB--hCsiL477C44nC4prBqnoC2szBkuXksPstqB-Zkm9Bzm0BsunChpYgt2Bj8Gwl_BipHyz3EqxuBwmuC0m0B-gsB6siByztCp4N-z5C9Mom9D0_0Co1jC_yQkoyCg5gBipfi14B-u7DtuE8ppDjyfymvBvm2C2wiD5zBgzuC1v7Bin3C-yQw4jE-4xB0-vBs6mC2Us0lBum4CoyOk6jF9_Q20mCwg1B8loCkyfihjC-yhB08R516BgjPrt3Ck4-B_lQik-BAypzCrxdo3Bh_wB4vvBtt1B-2Jl3gD4h_BvsmD-osBhrxCm7Q0nDui0Br-dw0Q1tCi0oDuhVsrX2szBqxMihqD5ujBmt5DmsS7mBq6qBvg1BqimBrxdmypCxtkByj2Bk4vB82wB5pJ6xuBpqvCk_e_7oB07hCy9b-hyB7_hB6qwBp7V-3_Bq4Nwyeqt3CsjpCwhEmuSzskC658DjvX2yW_h5B9xE5x0DwpxBp4NyvuB975BkmtB9iZislBzy0CmowB34_H-mPnhoCu2mBz6uFoikC7uqCg_Qr3-B470B5xjD6lxB7-yC4gUrj_Chvep02B-oyB9riCqgxDx6TuwShqiE8_mB78ZgjX_rgBmupCqoF2-vB9rxBgtwBy3Lqn-C1isC-w5FztTgqnD1vsCi65C_h5BkvqD_rxB2-rBzm0Bs64CsoF876B8vZw39Bw51C4j0B-4xB0x9B2gT4x2EhmQs_6B0jsB0psB4jKiqjBh_f8-Tl73Bg84CynU8qRxhEik-BipYymsC_7oBqugDvxM616Bm4vBk__BqoW2-DmhoChzlBwg1Bq_BywsBy1oBglyC-ud6mB-nzB22rB0uqBi2HqwxBirxC2-xBqhmBvzR0m0B_k_B218C8pkBxnDwtzC-xhCurtB0nD-rgB2mjBjvJ4h9D4jxBhpYuusC4v7BisrC-vIqw9BkioB00rCuwuCgnPuhV-hWkuoCqlXqxuBq4hB-xyC03F8o6B0g-BkwyE0yMisPsgP3zB4z7B-hqC0lZ2isCqckyfsjlByr3EkuT616Bgwcu_2D9iWuuVgpvB84xBq0ZgwI8mqB7pJ00xDkpH6-eilwB-joCj_O89gDy3Ly2wBh6qEyozCrkuB5quGzm0Bz5UphmB8jYlvX_gT_jyDpiJ5vqBznVhvoB0lK94xB_9Ntz2Cqxcp-d_lI5pakhnCrxdxmEn3vCuouBxqc6xcn1W8xhEyqcursDyj9B2ktC6vqBgh8C5zBu4qCx3L6ziB94xB-4iDu-Mo0oBgi5BitoCmlfm8Sx6T8mgBlhoCyjNj14Bn8oB_khCq1Cxg1Bsj1CgwIqgqB8yhBzqBytkBs5pB05kC6qH0tT68U0huEv8Ey9bsysEw3cq50C_oY8hwE-Mm0sCqumB-pnC2zSvuCshmBwl4BjpHyjiBzvsCv_crhmB3kwBp7V4icwhE-0gCxj9BkvnB1gTgj3BxwsBy8dlhoC91E-Zy1d44zC2g6Bsxd2rHsn2Bg_zFoyO0uX9iZ0yiC9xyC12b1jbr_6Bvqc62I5gCsozEu99B0g7BjvXuuT_lQioqC1mjBwtNl-_BxyD3l0CoyjB38qB8jyByqco-Xsxdk18B-MkqoC31rCw5Q77qC5vGriwE4q5Bx0Dg7sCmnpDg92BolO8jb1jb0y1BzjsBx5OtqtBgkOn4eht1Ch_wB_qO57qCArkuBj4tCn-uBgtW15zB-z3CniG85vC45iBuplC_iI8vpBx9sByuYlu3B-oGllfsuuBzjsBm5XtjuC329Bh8oB71N3yjC49P7riC6zdxgkBztJ19Kt44Bj7oC91lBzm0BrtmC58Zq3G3v7B_wiBr7Ez6Sh57Ftm8E_qiD7l5EhywB7iMt0lB9yjBwxM9o3B55Rxpb37sDspK12az2mB91pBs5Sp02B_wd7pJlk2B2jbru1B7sR1u5Bz6C9ulDk_Ot49Dt0U93nB716BvnyBy3L323C3_yBv7T_-wBokFn0nC5y-CznDtq9BlonBtkqBi2H1qkBrxdjxep1F1yyBj8Xjia7riCq5F12rBt-YjuoCwzVniGn_iBpxuBz8zBh2H14yBg1pC795C7_hBn7zB816B3kf_iI1khBsxdxnO7sRz5ZpnnCr9oB8mBt5b6vqBx8Ir-dp5f2isCj5bimQ3qbqoF70mDk7oCv6gDt-M9iVk-wCll6BxnDh3rB0gT_zcst3C3n3BqoF92hBqihFz77Eqk_B43NuhV39iC5ljCl4sBn0nC3qjC1jbi7M3mSx_kB-lhB1kzBl8G710Btt1Br9uBvhEjkWvw9B-qY1mjBvtf2mjBnqsC1mjBp1XooW363DhioB5khBnvGt3iCsrNh0Z3mSv6uB0tT7rdz9b_loBrg3CxuPt5mDzi2BlvG3o4BnvhF6ijBrt3C98NnumBuiF_-hCpu-BtjuC10gBjrgC57Cr3-B_9W1tC55gD84iCg-HkuoCh1ckvXp9yBoqgDjgN4szBlojB-yQ_i1Bi75C_iby_0C8rIgiqC-poB6iqBl-S6i7BxwiCtuE7-zBwtkB96qCs6mCrp8B8vZ9-kDwp-C3oQ5rzCpq_Bv2tCluUl-_BywDn7mB7hZntoDz-Dp-uBhvbwxMvgmBj_f3ygCxnDv3yBh75C1_gCr0lBzoFhi5Bgp7By0D0s8Bo4e4j5B4jKiv4Bq-uB4hsCj5P-6tC42a6knBn4e-oF3pax6wBt99B56E78Z0_2B_-wBq_MliXnypDvnUr-OpnnCmtNl-_BrmhB5yyB8-X1mjBt3Oj_f4ljB4wKoq2BtuVg1WnnnCg-bjlwB5jVph3Bz03BzzjBjOliX67hBn-uBoxXrkuBgg3B5yyBzpDp02BiyVhywBsmC9xyC7sP516B2qtB5vqBnrgBvm2C84tBnqgDj--B9lhBv7CnqgDmtwBlrvBxqiBn7mB7zE79jE-qKzi9Cj3b32aqhShlhC__Kx9b71U975Bx5I7lyB1swBliXxtsBm_OtnzB906Cp-hC_1Yn_mC_9hD4oqCkvXqy7BvhE64pB577C2jKxtkB5kvC94gBvhQx2tC02Qn-uB488B9rxBg_X3zSrpOhywBssa5paikqC516BnhSqoWpkezgkB32bvqtB21J38qB1ob5xjDimjB68Zs0Np1F2zlBu61BnqXz6Co6yBwzlC4rpBt-Mg9U15zB53Ov_lD65T1skCn-QxwsBvznBtuEquhBn7mBmcsxdwsiDwt1BzpDi4gC-8mCsznD-2f45iBk-fr-dozjDr7E83oC2mjBs-uCy9b--_C3jK2miCmlf4x0CjioBwtVz9KqqlBo1W6ocn4e81iBi2Hy9oCv6kBpuTx9sB--Fzm0BwivBrj_C9-F7lyBskQ5_hB-gpD32ask2D65R8t1C4yjCkozCorvB83qByqL64kBk14BirnCg75CviyBu0lBy76C2szB8yej8G4glBglhC62fq1FsgxBiywBk2xB6u7CvmM4mjBq7W67qC4_DsuV46iBkpHq32E-lhB-wpB54iCi16GzjsBu5jBvsmDwxnG_4gB7xBt99BrlpB1zSv34Bng5Dk2Wh8Xn6nBruVjpsC_M35zBsn2B_82B9vI1qXrmnD3qXph3Br4lC5rzC54Hj1nB9imFz28B55gC_npCgilBt61B7vrBjvX25gC3szBwmQolOu_RvzlC00Wj_O03vB6siB27kB8Z--tD9lhBy82Bg8oBsr5BpoWio2B9iZ-jR3zB2o0Bh8oBsw6BoonB8riD1tC8vci7oC2r3Dj8GgnrBj14BuvOuhV6xoBjsPimbt5mDupYt61B1phCn-uBp4iBtjuCzsX15zBp4mBm8Gsr_C78Z43ap02Bt3W9vIow7Bn1WjoK_iI_-sD3szB8hW5yyBx5Hv0UtjsBrkuBjichywBw0wChlwB3nIi8Xyh7Bv3ckvvB6zByqkD12rBu5hCrl4EgqiErn2Bs24BzqLj4rBt3tB_lR1wK1olBwnUhrewuExlpCq7Vj9jBp02Bj8_C_opBpzPrkuByvvB9hqCtzP55R6td38qB-nIluoC3gsCvqc4parw_Cp_cxgkBj1jB74iCpO1_jC3lZtz2C_qDhywBhruBv_lD1_oB14kDt1zB52Jgo9BjvXohQluoCt4oB3zSm5DrhV2nnExy2D7-apqvCl0mCtgmCthSliX40lB6_yB023B15zBy-Ws7EqnqC7_Q4nnBq02ByjgB5vqB-4e-iZq7wB38qB4hkCnvGi_9ClhoC-jxBjuoCsujC5pa10RjuoC65FzqL0gZ-rxBgvuBgwI019Bv0U28sCrhmBm4yBx9b4oIoyOmg1B3v7Bu4O5vqBl0cj_fqrU3usD5tPrtmCl40Cyqc54pCh2H93hBjioBjHh2H3l0D32a3lN516BjmtDl_Ozu0Bm8GvprB_hqCjtuBhioBxrH_kyC6rJtqtBl4yCjo4Bg9EhvoBtjev51Cl3Qnx_BtoyC5_yB1gtB1isCh51Ct61BrnE3_yB1g5Bl-_BximBvp-C5nMxmlCi7hBpg3C19tChkyDt6bj_fvwuBntoDhoWtnlBmrLhsgB9ybr0lBt7nC7vZtuK7u7C2jF1o8CjhsBnn4C6uY5yyBihmBv6kBjH7riC3krBx3L15hBp3vChrZxqLrrzBnrvBngyC1y0C5t2B55R_7iBuhVn_lBhsgBhtuB4wKlorCv6kB1zmBlxwCn7Y19KtpZ8_hB_1zB1prBjyyBtkd3tGvjuC83Pv3c73P7riC3wrDl73B3noCxptCnsUnh3B394B38qBx2Vpreok9B_-wB-3J5i7Bqw0B78I1nf9xyC3tpB_yQh0tB1mjBz4iBxgkB32tC9nrD0xB_7oB2rU1wKhzjDnonBtgX9n6C6z7C_kyC04e-vZ-49D5ljCvqB9hqCoye975BwqB15zB_4hEr0lBjoVzgkB6yU187BiqFxmlC0ub9hqCvryCp9_CzpkBp-dxhjCh2HnnwB_4gB54vBskuBrliDp1F_lbpk_B7nkBp7V5y0BjioB33Yp4Nr07B1isCv1kC_iIv8xBprehngBvkMyw2B508D9ybp-dnmkB5yyBjgrDy3L_vhCq3-Bv_iDnnnCrpgD94xBiO_iIzwiCwqcn25ByptC76ck0pDvr5CmiXz05B1vsCt6mCh5P92uCp02B4kRr-d5-XruV1ytC9hqClh2Exs1Cx8oC7sR58Zq7VhvkCy89C3i-B05zBnoO62JnvnBorvBjs2BvxMlvuBxjsB91Ox0D1ocjrgC39zBvm2Cn_Y5k0Dto6B1wKhkd-iZj8lB77qCl1zBnlOzypB1y0CvqgCztT751Br9uC8lsBzm0BnktDuuEr_iBrxd3wI6zBhrnBiopCvquB6siBvtoB6pJry4B45iBj_zB_iInxsBj1nB7kQq1F_73Br02Bl2mCqoWnupBq1Fvs0ChvoBnztC15zBvzrC3v7Bn6_Bii5BjywCkwyEzliBwtkBx15B4szB7bg2YjiXo-uBroDmyOnlsB4isCi4Qgi5Bpw1B45iB9iLqoWxyxB-rxBjrOq7Vz3fy6kBzlHwkMsorB3wKitjC4isCgorDAumb_7oBqypCg8oBo3qE4gCy4yBoh3BsvkDymlC229B02rBwyE4_jCw_vB09K0onBqz4Dwu0C-opBjvtCy9bn-Uog5D77MmrvB-tY6paj9K3gCnjqBk1nB_1zBpoF53sC22ah5yBuz2Cj3vBw0UvhqB05zB4yJ2gTn1b2mjBmpN287BvpjClvG_voBgsxBjtxCu0U5U7sRjo8Cx9bvuejvXlm-Bq-d53f5mBpzvBy9bziVvg1Bn9hEn7mB3nS9o6BwiGyhE5sgDu0UhtrBjsPxxgBu-MngpB7sRv_b4jK11sB0jsB35qC3rkD3h3B-Z9rU94xBp0fllfpvyBjioBx8tGoiGhm_Ck_fx-xB98I9sdrkuBhynBjlwBpwJlhoCj4_Bo1Wx1mB9xyC3v0B_iIpt8Crxd7ghBpt3CnvGtxdpmmB91Yt3rC7iqBl-Xrq-Blu6BnqgDzhU15zBhp0Cj8GlizBl04Cnj4C975BxptCtuEjo5Bsxdt_lDhrxCwbph3BthoCs4N7pyBgzrF30_D38qB3klE4zS_5sDruVnl4Cy3L98oC975Bt5Xm1W1mqEnlO56qBxmlCtztBjh5CzhZlvGvnuBg2Y5giBh2HtrwBskuB2xL8yhBjoTyv9C_xF2llD7rlDyz0Bypau61B1_kB0tT_nsBkvXh7Ds61B01sBq7mB_mcmvGt04B42a_zuCsxdr1jB-4xBrgoGstmCu3L4szBhoXq1F134BjlwB773B9vZ99iCm4vBxsTmvGh3Y0m0BpnKg2Y4nhBq63Ctv1B8uqC3oO0zjBs6qBkxhDysTko4B58RmlfpsgBwsmDr_Pq6mCwwiB6_yB3wIg75C7mkBuynE7sQ0tTw6Q0p8B_5hCutmCiguBo-uBh9O-opB-rgBq9_CzlGmrvBl98ButmCo2Ouv_DlhR4x0D3swD9yhBrsiC6parkxBy9bpx2Co4eh1Yz6C5tiBt0lB5miB-Z75eswuC7uc7_QrytDyv9CzivGrhmB9m8BqlO13Xwg1Bh5GgyhCsoP8sRv54Cox_BlgSvuEvmyBksPxkqBjvXrgLx3Lpp0BytkB33U_1YhowB42a9-uBhpYjpmB4prB7-yBg_wBjjjBw2tCw8X8z8Er77Dq7VniF25zBtrqC_1YxhyBiywB_kS4zS9rpBwt1B5nMgyhC8kSum2CryS187B5xhBz6CppkBh06D75_Dw0UrwoCgsxB5i0DgvoB3yTw5mD5mE44zC515Ds3tBt3G4gCw__Bk3xDggY0wbk7gBmyf7mcy5kCyjeu99BpvpB287BoqmB6yyB7wCgzQ2g0B2szBgsPv0Di-5BkgqEg9J82kF90Yi-hD41wB616B7-O0vsC81sBin6DvjCxwsBpv0Bsn2Bh2F6mSh56B7sRlznBw9sBzvxBkyf8rHou3BjlT8pJw0wB-rxB-mQ-vZgzfm3gD1GmlfuluCmiXm_agvoBt9V8yyBu2NynD_sjB8_hBtgQi14B2qSmonBxid45iBg9N06TpnYuqtB2zrB0gkBvvN0vsCqnU62J8ihBwvuD4q4C7pJm55B88ZmhrBi7oCrkOykM8gM4inH6oFqoW3tEg-hD_-8B41rC91Bi14BlwRm3gDutbgo6Cl2gBq02BinEwt1BnuyCkyf9yLm1nB8-OwsmD356BwnUt31B_-wBjjhF22a_79Bsn2BivFolf52mB875BvwOu2-C3txB-1pB8iOoiG361Bg5gB77Rq02BkvB-hqCtjkC0z0BimMi14BzmhBs7E1u7BshmB5l6Bzwbh47C68Z9jL0_0C2Gi8X3vsBkpH5q2Bk_fxme0_0CzvKglhC02kBqxuB-7Fm1nBnuW64iCknay89Cg9KqxuBq7rBixhDgtmBii5B44pBqw_C50gCgmQ9-pB4h9D21B-opBxqLg8oB4_hBmwhEyuFwxMouJp7Vo-mC-rxBglzC9MoljD3zSkpSwt1BmpxE0_0C8sYg_wB8nZ-1pB850Cg1pCuo9B24kDu0Um73Bp0MwmlCzt4BgiqCkqqBmtoDo0IwjuCogc6rzC-wKox_BvyDm6oDgwxBqxuB3-S42a63KynDw_yBqjwDl9Vw9sBghkB-1pB_8NmkwCv6vB-ilGroBkvX2-Sin6Dl2Ni_wBplP09KvxqBk4gC3t4Bu2-CrjCgyhC3mY2szBivdqumBv3OgsxBwtkBqkuBqw1CuwuCx2lBkioBgwtBqhmBjlD48qBv4yBi3iEx0wBuv_D5mY0tTn-W-3iDj81BkioBt6gB-hqClwa8yhBru3D_7oB3uJp1F1uqByh_EtgyBmxwC7gmB64iCzwCy6_F_m_BivoBi1J2vsCr1a4yjC55yB2isC51S29Kp1Wos5Ep4nCotoDz3c-opB_j_Bk3xDpsiB079Do7Wm73B9uBu43Et75Bx0D5nbgv5B79CmonBzsRw0Uyxd2_jCgqY4yjCqzrBmlfqrqBu7E67wB-zrE20nBos5EmmV06C42Xys1Cg_-B0v9Ch3Xs9uCvo1F2prBxhO6_hBp9gBymlCrsIww9Bt7f22rB2pC-opBxtWq3-B06NivoB7iPyv9CpyMon4CqyMs0lBn3Yst3Ch8iDy28Bp1gBqre8xDuhV12hB","tiny":false,"plate":"藏F"}],"vb":{"x":78.085,"y":-42.731,"w":21.342,"h":11.57},"title":"🗺️ 西藏 7 市地 · 找图挑战","tip":"西藏 7 个地级行政区 · 地图上的名字已全部隐去<br>含那曲地区、阿里地区（沿用公开镜像口径）<br>双指捏合缩放 / 单指拖动平移，也可用 ＋－ 按钮<br>点错全屏闪红 + 提示音，答对有 BINGO！🎉<br>出典：阿里云 DataV 行政区划边界（full.json 同源全精度，零抽稀 6 位小数），游戏示意线稿；正式用途请用官方标准地图<br>题目后的小字是机动车号牌发牌机关代号（如 粤B 深圳、冀A 石家庄；省级图显示号牌首字）","winTitle":"7 个市地全部找完！","menuName":{"zh":"西藏 7 市地","en":"Tibet 7 Cities","ja":"西藏の7市地"},"lang":"zh","group":"prov","region":"西南","emoji":"藏","armed":2,"unit":"市地","storeKey":"tibetCitiesQuiz.records.v1","fileCn":"西藏找市地挑战.html","fileEn":"Tibet_Cities_Quiz.html","png":"西藏各市线稿_无字.png"}};
+const $ = id => document.getElementById(id);
+const svg = $('map'), hitsG = $('hits'), linesG = $('lines');
+const NS = 'http://www.w3.org/2000/svg';
+const fx = $('fx'), ctx = fx.getContext('2d');
+let mode = 'pxz', M = MODES[mode], N = 0;
+let hitEls = [], lineEls = [], bbCache = [], outlineEl = null, armedEl = null;
+let vb = {}, down = null, dragged = false;
+let lodKey = '';
+let order = [], cur = 0, errors = 0, t0 = 0, locked = false;
+let muted = false, actx = null, parts = [], raf = 0;
+
+/* ---------- 地图构建 ---------- */
+function setVB(){ svg.setAttribute('viewBox', vb.x+' '+vb.y+' '+vb.w+' '+vb.h); applyLOD(); }
+/* 密度分级：全国区县图默认只显省界，区县边界随放大逐步显影，
+   避免 2909 条线在默认视图糊成一团；其它模式保持原样。 */
+function applyLOD(){
+  // 纯平移不改变缩放级别：完全跳过样式写入。
+  // 旧实现每帧在 :root 上重写 5 个 CSS 变量，会让 2909 个 path 全部重新计算样式。
+  const z = M.outline ? M.vb.w / Math.max(vb.w, 1e-6) : 0;
+  const key = (M.outline ? 'c' : 'n') + z.toFixed(3);
+  if(key === lodKey) return;
+  lodKey = key;
+  const s = svg.style;               // 只作用于 SVG 子树，不惊动整页 HUD
+  if(!M.outline){
+    s.setProperty('--lw','1.1px');  s.setProperty('--lop','1');
+    s.setProperty('--oop','1');     s.setProperty('--olw','1.25px');
+    s.setProperty('--lstroke','#2b2b2b');
+    return;
+  }
+  const t = Math.max(0, Math.min(1, (z - 1) / 1.7));
+  // 区县线清晰之前，省界先退场；放大后只留一套线，杜绝双层描边。
+  const fade = Math.max(0, Math.min(1, (z - 1.6) / 1.2));
+  // 370 个地级区块比 2909 个区县稀疏得多，默认视图可让边界更可见；
+  // 未配置 lodBase 的地图（全国区县）仍是原来的 0.10 / 0.42。
+  const lw0 = M.lodLw || 0.42, op0 = M.lodBase || 0.10;
+  s.setProperty('--lw', (lw0 + t * (0.92 - lw0)).toFixed(2) + 'px');
+  s.setProperty('--lop', (op0 + t * (1 - op0)).toFixed(3));
+  s.setProperty('--lstroke','#4a5668');
+  s.setProperty('--olw', (1.30 - fade * 0.42).toFixed(2) + 'px');
+  s.setProperty('--oop', (1 - fade).toFixed(3));
+}
+function buildMap(){
+  hitsG.textContent = ''; linesG.textContent = '';
+  if(outlineEl){ outlineEl.remove(); outlineEl = null; }
+  if(armedEl){ armedEl.remove(); armedEl = null; }
+  hitEls = []; lineEls = []; bbCache = []; lodKey = '';
+  M.cities.forEach((c, i) => {
+    const h = document.createElementNS(NS, 'path');
+    h.setAttribute('d', D(c.d));
+    h.setAttribute('class', 'hit');
+    h.setAttribute('fill-rule', 'evenodd');
+    h.setAttribute('vector-effect', 'non-scaling-stroke');
+    h.dataset.i = i;
+    hitsG.appendChild(h); hitEls.push(h);
+    lineEls.push(h);          // 同一节点：填充与描边合并，不再复制一份几何
+    bbCache.push(c.bb || null);
+  });
+  if(M.outline){
+    outlineEl = document.createElementNS(NS, 'path');
+    outlineEl.setAttribute('d', M.outline);
+    outlineEl.setAttribute('class', 'outline');
+    svg.insertBefore(outlineEl, linesG);
+  }
+  N = M.cities.length;
+  $('total').textContent = N;
+  $('title').textContent = M.title;
+  $('tip').innerHTML = M.tip;
+  document.title = M.title.replace('🗺️ ', '');
+  vb = Object.assign({}, M.vb); setVB();
+}
+
+/* ---------- 缩放 / 拖动 / 双指捏合 ----------
+   手势期间不再逐帧重写 viewBox（那会让浏览器把 2909 条路径整个重新光栅化）。
+   改为把整张 SVG 提升成合成层，用 GPU 做 translate/scale；
+   松手时一次性把结果写回 viewBox，期间只发生一次重绘。            */
+const pointers = new Map();       // pointerId -> {x,y}
+let pinch = null;                 // 手势起始基准：距离 / 中点 / viewBox / 逆矩阵
+let gestureEndAt = 0;             // 手势结束后短时间内吞掉浏览器合成的 click
+let wasGesture = false;           // 本次按压是否发生过双指手势
+let gpuRAF = 0, gpuState = null, bake = null;
+
+function clampW(w){ return Math.max(M.vb.w*0.04, Math.min(M.vb.w*2.0, w)); }
+/* preserveAspectRatio="xMidYMid meet"：viewBox 等比缩放并居中留白，
+   x / y 共用同一个 px-per-unit。绝不能分别用 vb.w/clientWidth 与
+   vb.h/clientHeight 换算 —— 竖屏下元素高度有大片留白，两者可差一倍，
+   会让上下拖动松手时地图回弹一下（横向恰好撑满，所以一直是对的）。 */
+function pxPerUnit(){
+  const cw = svg.clientWidth || 1, ch = svg.clientHeight || 1;
+  return Math.min(cw / vb.w, ch / vb.h) || 1;
+}
+function svgPoint(cx, cy){
+  const m = svg.getScreenCTM();
+  if(!m) return null;
+  const p = svg.createSVGPoint(); p.x = cx; p.y = cy;
+  return p.matrixTransform(m.inverse());
+}
+function applyGPU(){
+  gpuRAF = 0;
+  const g = gpuState;
+  if(!g) return;
+  svg.classList.add('gpu');
+  document.body.classList.add('gesturing');
+  if(g.k && Math.abs(g.k - 1) > 1e-4){
+    svg.style.transformOrigin = g.ox+'px '+g.oy+'px';
+    svg.style.transform = 'translate3d('+g.tx+'px,'+g.ty+'px,0) scale('+g.k+')';
+  }else{
+    svg.style.transformOrigin = '50% 50%';
+    svg.style.transform = 'translate3d('+g.tx+'px,'+g.ty+'px,0)';
+  }
+}
+function queueGPU(g){
+  gpuState = g;
+  if(!gpuRAF) gpuRAF = requestAnimationFrame(applyGPU);   // 一帧最多一次
+}
+function commitGesture(){
+  if(gpuRAF){ cancelAnimationFrame(gpuRAF); gpuRAF = 0; }
+  const had = !!bake;
+  if(had){ vb = bake; bake = null; }
+  gpuState = null;
+  svg.classList.remove('gpu');
+  svg.style.transform = '';
+  svg.style.transformOrigin = '';
+  document.body.classList.remove('gesturing');
+  if(had) setVB();                 // 整个手势只在这里重绘一次
+}
+function zoom(f){
+  commitGesture();
+  const nw = clampW(vb.w*f);
+  const nh = nw * (vb.h/vb.w);
+  vb.x += (vb.w-nw)/2; vb.y += (vb.h-nh)/2; vb.w = nw; vb.h = nh; setVB();
+}
+function zoomAt(f, cx, cy){
+  commitGesture();
+  // 以指定屏幕点为锚缩放：该点下的地图内容不跑偏
+  const q = svgPoint(cx, cy);
+  if(!q){ zoom(f); return; }
+  const nw = clampW(vb.w*f), nh = nw*(vb.h/vb.w), k = nw/vb.w;
+  vb.x = q.x - (q.x - vb.x)*k;
+  vb.y = q.y - (q.y - vb.y)*k;
+  vb.w = nw; vb.h = nh; setVB();
+}
+$('zin').onclick = () => zoom(0.65);
+$('zout').onclick = () => zoom(1.55);
+$('zreset').onclick = () => { commitGesture(); vb = Object.assign({}, M.vb); setVB(); };
+
+function startPinch(){
+  commitGesture();               // 先落定可能存在的单指平移
+  const [a,b] = [...pointers.values()];
+  const m = svg.getScreenCTM();
+  pinch = {
+    dist0: Math.hypot(a.x-b.x, a.y-b.y) || 1,
+    cx0:(a.x+b.x)/2, cy0:(a.y+b.y)/2,
+    vb0:{x:vb.x, y:vb.y, w:vb.w, h:vb.h},
+    inv0: m ? m.inverse() : null
+  };
+  if(pinch.inv0){
+    const p = svg.createSVGPoint(); p.x = pinch.cx0; p.y = pinch.cy0;
+    const q = p.matrixTransform(pinch.inv0);
+    pinch.qx0 = q.x; pinch.qy0 = q.y;   // 起始中点在起始 viewBox 下的锚点
+  }
+  wasGesture = true;
+  dragged = true;   // 手势期间绝不当成「点选答案」
+  down = null;      // 双指时停掉单指平移，避免两套逻辑打架
+}
+function movePinch(){
+  if(!pinch || !pinch.inv0) return;
+  const [a,b] = [...pointers.values()];
+  const dist = Math.hypot(a.x-b.x, a.y-b.y) || 1;
+  const mx = (a.x+b.x)/2, my = (a.y+b.y)/2;
+  const p = svg.createSVGPoint();
+  p.x = mx; p.y = my;
+  // 每帧都从「手势起始基准」重算，不累积逐指事件的中间态误差
+  const q = p.matrixTransform(pinch.inv0);
+  const nw = clampW(pinch.vb0.w * (pinch.dist0/dist));
+  const nh = nw*(pinch.vb0.h/pinch.vb0.w), K = nw/pinch.vb0.w;
+  bake = {
+    x: pinch.qx0 - (q.x - pinch.vb0.x)*K,
+    y: pinch.qy0 - (q.y - pinch.vb0.y)*K,
+    w: nw, h: nh
+  };
+  queueGPU({tx: mx - pinch.cx0, ty: my - pinch.cy0,
+            k: pinch.vb0.w / nw, ox: pinch.cx0, oy: pinch.cy0});
+}
+function endGesture(){
+  // 只有真正发生过双指/滚轮手势才需要吞后续合成 click，普通单击不能被误伤
+  if(wasGesture) gestureEndAt = Date.now();
+  if(pointers.size >= 2){ startPinch(); return; }
+  if(pointers.size === 1){
+    // 先松开一指：把缩放落定后，剩下那指接着当单指拖动
+    commitGesture();
+    const p = [...pointers.values()][0];
+    down = {x:p.x, y:p.y, vx:vb.x, vy:vb.y, s:pxPerUnit()};
+    pinch = null; dragged = true; return;
+  }
+  // 普通单击（未拖动、未手势）不能把 dragged 置 true，否则随后到达的 click 会被吞掉
+  commitGesture();
+  pinch = null; down = null;
+  if(wasGesture || dragged) dragged = true;
+  wasGesture = false;
+}
+
+svg.addEventListener('pointerdown', e => {
+  pointers.set(e.pointerId, {x:e.clientX, y:e.clientY});
+  if(pointers.size === 1){
+    commitGesture();
+    gestureEndAt = 0;              // 新的一次按压 = 新意图，解除点击抑制
+    wasGesture = false;
+    down = {x:e.clientX, y:e.clientY, vx:vb.x, vy:vb.y, s:pxPerUnit()};
+    dragged = false; pinch = null;
+  } else if(pointers.size === 2){
+    startPinch();
+  } else { dragged = true; down = null; }
+});
+window.addEventListener('pointermove', e => {
+  if(!pointers.has(e.pointerId)) return;
+  pointers.set(e.pointerId, {x:e.clientX, y:e.clientY});
+  if(pointers.size >= 2){ if(pinch) movePinch(); return; }
+  if(!down) return;
+  const dx = e.clientX - down.x, dy = e.clientY - down.y;
+  if(Math.abs(dx)+Math.abs(dy) > 6) dragged = true;
+  if(dragged){
+    // 只更新 GPU 位移；viewBox 留到松手再写回，全程零 SVG 重绘。
+    // 屏幕 dx/dy 像素 ÷ 等比 px-per-unit = viewBox 位移；x/y 用同一个
+    // 系数，GPU 位移与落定后的 viewBox 严格等价，松手零跳变。
+    bake = {x: down.vx - dx / down.s,
+            y: down.vy - dy / down.s,
+            w: vb.w, h: vb.h};
+    queueGPU({tx:dx, ty:dy, k:1});
+  }
+});
+['pointerup','pointercancel'].forEach(t =>
+  window.addEventListener(t, e => {
+    if(!pointers.has(e.pointerId)) return;
+    pointers.delete(e.pointerId);
+    endGesture();
+  }));
+// 桌面端：滚轮 / 触控板捏合，以光标为锚缩放
+svg.addEventListener('wheel', e => {
+  e.preventDefault();
+  zoomAt(e.deltaY > 0 ? 1.12 : 0.89, e.clientX, e.clientY);
+  dragged = true; wasGesture = true; gestureEndAt = Date.now();
+}, {passive:false});
+// iOS Safari 原生手势兜底，别让整页跟着缩放
+['gesturestart','gesturechange'].forEach(t =>
+  svg.addEventListener(t, e => e.preventDefault()));
+
+/* ---------- 答对特效：粒子 + BINGO! ---------- */
+function resizeFx(){
+  const d = window.devicePixelRatio || 1;
+  fx.width = innerWidth*d; fx.height = innerHeight*d;
+  fx.style.width = innerWidth+'px'; fx.style.height = innerHeight+'px';
+  ctx.setTransform(d,0,0,d,0,0);
+}
+window.addEventListener('resize', resizeFx); resizeFx();
+const COLORS = ['#ff5252','#ffca28','#42a5f5','#66bb6a','#ab47bc','#26c6da','#ff7043','#ec407a'];
+function burst(x,y){
+  for(let i=0;i<90;i++){
+    const a = Math.random()*Math.PI*2, sp = 2+Math.random()*7;
+    parts.push({x,y, vx:Math.cos(a)*sp, vy:Math.sin(a)*sp-3.5, g:0.17,
+      w:3+Math.random()*5, h:5+Math.random()*9,
+      rot:Math.random()*6, vr:(Math.random()-.5)*.35,
+      c:COLORS[i%COLORS.length], life:1, decay:0.011+Math.random()*0.012,
+      circle:Math.random()<0.28});
+  }
+  const b = $('bingo');
+  b.style.left = x+'px'; b.style.top = y+'px';
+  b.classList.remove('go'); void b.offsetWidth; b.classList.add('go');
+  if(!raf) raf = requestAnimationFrame(fxLoop);
+}
+function fxLoop(){
+  ctx.clearRect(0,0,innerWidth,innerHeight);
+  parts = parts.filter(p => p.life > 0);
+  for(const p of parts){
+    p.vy += p.g; p.x += p.vx; p.y += p.vy; p.rot += p.vr; p.life -= p.decay;
+    ctx.save(); ctx.globalAlpha = Math.max(0,p.life);
+    ctx.translate(p.x,p.y); ctx.rotate(p.rot); ctx.fillStyle = p.c;
+    if(p.circle){ ctx.beginPath(); ctx.arc(0,0,p.w/2,0,Math.PI*2); ctx.fill(); }
+    else ctx.fillRect(-p.w/2,-p.h/2,p.w,p.h);
+    ctx.restore();
+  }
+  if(parts.length) raf = requestAnimationFrame(fxLoop);
+  else { raf = 0; ctx.clearRect(0,0,innerWidth,innerHeight); }
+}
+function clearFx(){
+  parts = [];
+  if(raf){ cancelAnimationFrame(raf); raf = 0; }
+  ctx.clearRect(0,0,innerWidth,innerHeight);
+  $('bingo').classList.remove('go');
+}
+
+/* ---------- 答对 / 点错音效（Web Audio 合成，离线可用） ----------
+   答对只保留上扬叮咚音效，不朗读英文 "Bingo"。 */
+function initAudio(){
+  if(!actx){
+    const C = window.AudioContext || window.webkitAudioContext;
+    if(C) actx = new C();
+  }
+  if(actx && actx.state === 'suspended') actx.resume();
+}
+function playCorrect(){
+  if(muted) return;
+  initAudio();
+  if(!actx) return;
+  const t = actx.currentTime;
+  [523.25, 659.25, 783.99, 1046.50].forEach((f,i) => {
+    const o = actx.createOscillator(), g = actx.createGain(), s = t + i*0.075;
+    o.type = 'triangle'; o.frequency.value = f;
+    g.gain.setValueAtTime(0.0001, s);
+    g.gain.linearRampToValueAtTime(0.16, s+0.018);
+    g.gain.exponentialRampToValueAtTime(0.0001, s+0.30);
+    o.connect(g).connect(actx.destination); o.start(s); o.stop(s+0.32);
+  });
+  const o = actx.createOscillator(), g = actx.createGain(), s = t+0.30;
+  o.type = 'sine';
+  o.frequency.setValueAtTime(1500,s);
+  o.frequency.exponentialRampToValueAtTime(2600,s+0.22);
+  g.gain.setValueAtTime(0.0001,s);
+  g.gain.linearRampToValueAtTime(0.09,s+0.04);
+  g.gain.exponentialRampToValueAtTime(0.0001,s+0.28);
+  o.connect(g).connect(actx.destination); o.start(s); o.stop(s+0.30);
+}
+function playWrong(){
+  // 答错：两声短促下行低音，经低通滤波做「闷闷的 ✗」提示
+  if(muted) return;
+  initAudio();
+  if(!actx) return;
+  const t = actx.currentTime;
+  [[196, 147, 0], [165, 110, 0.13]].forEach(([f1, f2, off]) => {
+    const s = t + off, o = actx.createOscillator(), g = actx.createGain();
+    const lp = actx.createBiquadFilter();
+    lp.type = 'lowpass'; lp.frequency.value = 900;
+    o.type = 'sawtooth';
+    o.frequency.setValueAtTime(f1, s);
+    o.frequency.exponentialRampToValueAtTime(f2, s + 0.15);
+    g.gain.setValueAtTime(0.0001, s);
+    g.gain.linearRampToValueAtTime(0.11, s + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, s + 0.19);
+    o.connect(lp).connect(g).connect(actx.destination);
+    o.start(s); o.stop(s + 0.20);
+  });
+}
+$('sound').onclick = () => {
+  muted = !muted;
+  $('sound').textContent = muted ? '🔇' : '🔊';
+  if(muted){
+    if(actx && actx.state === 'running') actx.suspend();
+  } else initAudio();
+};
+
+/* ---------- 通关战绩：按模式分别、本机永久保存 ---------- */
+const STORE_KEY = 'tibetCitiesQuiz.records.v1';
+let storeOK = true;
+function normRecords(a){
+  return a.filter(r => r && typeof r.sec === 'number').map(r => {
+    const n = r.n || 0, errors = r.errors || 0;
+    return {ts:r.ts || Date.now(), sec:r.sec, n, errors,
+            acc: typeof r.acc === 'number' ? r.acc : (n+errors ? n/(n+errors)*100 : 100)};
+  });
+}
+function loadRecords(){
+  try{
+    const o = JSON.parse(localStorage.getItem(STORE_KEY) || '{}');
+    return {pxz: normRecords(Array.isArray(o.pxz) ? o.pxz : [])};
+  }catch(e){ storeOK = false; return {pxz:[]}; }
+}
+let records = loadRecords();
+function saveRecords(){
+  try{ localStorage.setItem(STORE_KEY, JSON.stringify(records)); }
+  catch(e){ storeOK = false; }
+}
+function fmtSec(s){
+  return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');
+}
+function fmtDate(ts){
+  const d = new Date(ts), p = n => String(n).padStart(2,'0');
+  return p(d.getMonth()+1)+'-'+p(d.getDate())+' '+p(d.getHours())+':'+p(d.getMinutes());
+}
+function renderBoard(highlightTs){
+  const cfg = {pxz:{el:'rec-pxz', label:'西藏 7 市地'}};
+  for(const k of ['pxz']){
+    const arr = records[k], c = cfg[k];
+    const bestSec = arr.length ? Math.min(...arr.map(r=>r.sec)) : null;
+    const bestAcc = arr.length ? Math.max(...arr.map(r=>r.acc)) : null;
+    let html = '<h3>'+c.label+' <span>共 '+arr.length+' 次通关</span></h3>'
+      + '<div class="stats">'
+      + '<div class="stat"><b>'+(bestAcc===null?'—':bestAcc.toFixed(1)+'%')+'</b><span>🎯 最高正确率</span></div>'
+      + '<div class="stat"><b>'+(bestSec===null?'—':fmtSec(bestSec))+'</b><span>🏆 最快用时</span></div>'
+      + '<div class="stat"><b>'+arr.length+'</b><span>✅ 通关次数</span></div></div>';
+    if(!arr.length){
+      html += '<div class="empty">还没有通关记录，'+c.label+'全找完一次就会出现在这里</div>';
+    }else{
+      html += '<div class="list">';
+      [...arr].sort((a,b)=>(b.acc-a.acc)||(a.sec-b.sec)||(b.ts-a.ts)).forEach((r, idx) => {
+        html += '<div class="row'+(idx===0?' best':'')+(r.ts===highlightTs?' new':'')+'">'
+          + '<span>'+fmtDate(r.ts)+'</span>'
+          + '<span>⏱ '+fmtSec(r.sec)+'</span>'
+          + '<span>🎯 '+r.acc.toFixed(1)+'%</span>'
+          + '<span class="t">错 '+r.errors+' 次</span></div>';
+      });
+      html += '</div>';
+    }
+    $(c.el).innerHTML = html;
+  }
+  if(!storeOK) $('rec-pxz').insertAdjacentHTML('afterbegin',
+    '<div class="empty">⚠️ 当前环境无法写入本地存储，记录仅本次有效</div>');
+}
+
+/* ---------- 出题 / 判定 ---------- */
+function shuffle(a){
+  for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}
+  return a;
+}
+function setStatus(text, cls){
+  const s=$('status'); s.textContent=text; s.className='status'+(cls?' '+cls:'');
+}
+function question(){
+  const c = M.cities[order[cur]];
+  if(armedEl){ armedEl.remove(); armedEl = null; }
+  if(c.tiny){
+    armedEl = document.createElementNS(NS, 'path');
+    armedEl.setAttribute('d', D(c.d));
+    armedEl.setAttribute('class', 'armed');
+    armedEl.dataset.i = String(order[cur]);
+    hitsG.appendChild(armedEl);
+  }
+  $('target').textContent = c.name;
+  if(c.plate){
+    const pl=document.createElement('small');
+    pl.className='plate'; pl.textContent='('+c.plate+')';
+    $('target').appendChild(pl);
+  }
+  $('step').textContent = '第 '+(cur+1)+' / '+N+' 题';
+  setStatus('在地图上点一下你认为的位置', '');
+}
+function flashRed(){
+  const f=$('flash'); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on');
+  const a=$('app'); a.classList.remove('shake'); void a.offsetWidth; a.classList.add('shake');
+}
+function finish(){
+  const sec = Math.round((Date.now()-t0)/1000);
+  const mm = String(Math.floor(sec/60)).padStart(2,'0'), ss = String(sec%60).padStart(2,'0');
+  $('wintitle').textContent = M.winTitle;
+  $('wintime').textContent = '⏱ 用时 '+mm+':'+ss;
+
+  // 正确率 = 答对题数 ÷ 总点击次数（总共点了 N + errors 次）
+  const acc = N + errors ? N/(N+errors)*100 : 100;
+  const prev = records[mode], had = prev.length > 0;
+  const bestSec = had ? Math.min(...prev.map(r=>r.sec)) : Infinity;
+  const bestAcc = had ? Math.max(...prev.map(r=>r.acc)) : -1;
+  const rec = {ts:Date.now(), sec, n:N, errors, acc};
+  records[mode].push(rec);
+  saveRecords();
+  renderBoard(rec.ts);
+
+  $('winscore').textContent = '🎯 正确率 '+acc.toFixed(1)+'% · 点错 '+errors+' 次';
+  const badges = [];
+  if(!storeOK) badges.push('⚠️ 本机存储不可用');
+  else if(!had) badges.push('📌 首次通关');
+  else {
+    if(sec < bestSec) badges.push('🏆 最快纪录');
+    if(acc > bestAcc) badges.push('🎯 正确率新高');
+  }
+  $('winnew').textContent = (badges.length ? badges.join(' · ')+' · ' : '') + '已记入下方战绩';
+  $('win').classList.add('show');
+}
+function reset(){
+  order = shuffle(M.cities.map((_,i)=>i)); cur=0; errors=0; locked=false; t0=Date.now();
+  hitEls.forEach(e=>e.classList.remove('done','miss'));
+  lineEls.forEach(e=>e.classList.remove('done','miss'));
+  $('found').textContent='0'; $('err').textContent='0'; $('barfill').style.width='0%';
+  $('win').classList.remove('show');
+  clearFx();
+  vb = Object.assign({}, M.vb); setVB();
+  question();
+}
+function resolveHit(e, i){
+  // 以「点击点真正落在谁的轮廓里」为准，而不是以 DOM 谁在上面为准。
+  // 细小区域有透明外扩命中边，彼此/与邻区会重叠，几何判定可避免误判卡关。
+  const m = svg.getScreenCTM();
+  if(!m) return i;
+  const p = svg.createSVGPoint();
+  p.x = e.clientX; p.y = e.clientY;
+  const q = p.matrixTransform(m.inverse());
+  // 全国区县图有 2600+ 个区域，逐个 isPointInFill 会卡：
+  // 先用数据里的 bbox 纯数值预筛（tiny 额外放宽以覆盖透明命中边），
+  // 再只对少数候选做真正的几何判定。没有 bbox 的旧模式自动退化为全量。
+  const cand = [];
+  for(let j=0;j<N;j++){
+    const b = bbCache[j], c = M.cities[j];
+    let pad = 0;
+    if(c.tiny && b) pad = Math.max(b[2], b[3]) * 0.3 + 0.03;
+    if(!b || (q.x >= b[0]-pad && q.x <= b[0]+b[2]+pad &&
+              q.y >= b[1]-pad && q.y <= b[1]+b[3]+pad)) cand.push(j);
+  }
+  const ans = order[cur];
+  if(cand.indexOf(ans) < 0) cand.push(ans);   // 当前题永远保留判定资格
+  const inFill = j => { try { return hitEls[j].isPointInFill(q); } catch(_){ return false; } };
+  // 1. 落在任何细小区域本体内部 → 以它为准（大省多边形可能覆盖港澳，需优先）
+  for(const j of cand) if(M.cities[j].tiny && inFill(j)) return j;
+  // 2. 正问细小区域时，只有它自己的 armed 命中边会放大；命中它即算答对。
+  //    公开数据里大省多边形常把港澳/东京等小区域整个包住，
+  //    若先判普通区域会让「明明点中了小区域」被判成邻区，直接卡关。
+  //    但中心城区（1~2px 窄命中边）会擦到邻区边界：若点同时落在别的普通区
+  //    本体里，则以本体为准判错；宽命中边（港澳/小州等，>3px）保持原逻辑。
+  if(M.cities[ans].tiny && i===ans){
+    const sw = parseFloat(getComputedStyle(armedEl || hitEls[ans]).strokeWidth) || 0;
+    if(sw > 3) return ans;
+    let inOther = false;
+    for(const j of cand) if(!M.cities[j].tiny && j!==ans && inFill(j)){ inOther = true; break; }
+    if(!inOther) return ans;
+  }
+  // 3. 落在普通区域本体内部 → 算那个区域
+  for(const j of cand) if(!M.cities[j].tiny && inFill(j)) return j;
+  // 4. 兜底：用 DOM 实际命中的区域
+  return i;
+}
+hitsG.addEventListener('click', e => {
+  const h = e.target.closest('path[data-i]');
+  if(!h || locked || $('win').classList.contains('show')) return;
+  // 双指 / 滚轮结束后浏览器可能补发 click，吞掉，避免误判成答题
+  if(Date.now() - gestureEndAt < 300) return;
+  if(dragged){ dragged = false; return; }
+  const i = resolveHit(e, +h.dataset.i), ans = order[cur];
+  // 防误触：已经答对点亮的区域再点直接吞掉，
+  // 不红闪、不加错误数、不播音效、不改题目，也不重播答对特效
+  if(hitEls[i].classList.contains('done')) return;
+  const hh = hitEls[i], ll = lineEls[i];
+  if(i === ans){
+    locked = true;
+    hh.classList.remove('miss'); ll.classList.remove('miss');
+    hh.classList.add('done'); ll.classList.add('done');
+    $('found').textContent = String(cur+1);
+    $('barfill').style.width = ((cur+1)/N*100)+'%';
+    setStatus('✅ 找对了！BINGO!', 'good');
+    burst(e.clientX, e.clientY);
+    playCorrect();
+    setTimeout(() => {
+      cur++;
+      if(cur >= N){ finish(); return; }
+      locked = false; question();
+    }, 780);
+  } else {
+    errors++; $('err').textContent = String(errors);
+    flashRed(); playWrong(); setStatus('❌ 不对，请重试！', 'bad');
+    hh.classList.add('miss'); ll.classList.add('miss');
+    setTimeout(() => { hh.classList.remove('miss'); ll.classList.remove('miss'); }, 600);
+  }
+});
+
+/* ---------- 模式切换 ---------- */
+document.querySelectorAll('.modes button').forEach(btn => {
+  btn.onclick = () => {
+    if(btn.dataset.mode === mode) return;
+    mode = btn.dataset.mode; M = MODES[mode];
+    document.querySelectorAll('.modes button').forEach(b =>
+      b.classList.toggle('on', b === btn));
+    buildMap(); reset();
+  };
+});
+$('restart').onclick = reset;
+$('playagain').onclick = reset;
+
+buildMap(); reset(); renderBoard();
+
+/* ---------- 悬浮 HUD：说明 / 战绩点开才铺开 ---------- */
+(function(){
+  const tip = $('tip'), board = document.querySelector('.board');
+  const head = board ? board.querySelector('h2') : null;
+  if(tip) tip.addEventListener('click', e => {
+    e.stopPropagation(); tip.classList.toggle('open');
+  });
+  if(head) head.addEventListener('click', e => {
+    e.stopPropagation(); board.classList.toggle('open');
+  });
+  document.addEventListener('click', e => {
+    if(tip && tip.classList.contains('open') && !tip.contains(e.target))
+      tip.classList.remove('open');
+    if(board && board.classList.contains('open') && !board.contains(e.target))
+      board.classList.remove('open');
+  });
+})();
+
+/* ===== 站点桥接：战绩写进统一 key，主页菜单才能汇总 43 张图 ===== */
+(function(){
+  var K = "pxz", ALL = 'mapQuizAll.records.v1';
+  try{ localStorage.setItem('mapQuizAll.lastMode', K); }catch(e){}
+  try{
+    var _save = saveRecords;
+    saveRecords = function(){
+      _save.apply(this, arguments);
+      try{
+        var all = JSON.parse(localStorage.getItem(ALL) || '{}') || {};
+        var own = (records && (records[K] || records[Object.keys(records)[0]])) || [];
+        all[K] = own;
+        localStorage.setItem(ALL, JSON.stringify(all));
+      }catch(e){}
+    };
+  }catch(e){}
+})();
+</script>
+</body>
+</html>
