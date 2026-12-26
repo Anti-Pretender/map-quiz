@@ -1,0 +1,2744 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>郑州找区挑战</title>
+<!-- DARK_BOOT_START -->
+<script>
+/* 深色模式前置判定：必须在 <style> 之前执行，避免首帧闪白 */
+(function(){
+  var K='mapQuizAll.theme.v1',pref='auto';
+  try{var v=localStorage.getItem(K);if(v==='auto'||v==='light'||v==='dark')pref=v;}catch(e){}
+  var sys=false;
+  try{sys=!!(window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches);}catch(e){}
+  var dark=pref==='dark'||(pref==='auto'&&sys),el=document.documentElement;
+  el.setAttribute('data-theme',dark?'dark':'light');
+  el.setAttribute('data-theme-pref',pref);
+  el.style.colorScheme=dark?'dark':'light';
+  try{
+    var m=document.querySelector('meta[name="theme-color"]');
+    if(!m){m=document.createElement('meta');m.name='theme-color';document.head.appendChild(m);}
+    m.content=dark?'#0b111a':'#f4f6f9';
+  }catch(e){}
+})();
+</script>
+<!-- DARK_BOOT_END -->
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;background:#f4f6f9;color:#1c2430;
+  overscroll-behavior:none;-webkit-user-select:none;user-select:none;
+  font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+#app{max-width:520px;margin:0 auto;padding:14px 12px 26px}
+.hd{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.hd h1{font-size:17px;margin:0;letter-spacing:.5px}
+.snd{border:1px solid #dfe4ec;background:#fff;border-radius:10px;
+  width:36px;height:32px;font-size:16px;line-height:1}
+.modes{display:flex;gap:8px;margin-bottom:8px}
+.modes button{flex:1;padding:10px 6px;border:1px solid #dfe4ec;border-radius:12px;
+  background:#fff;color:#6b7688;font-size:14px;font-weight:600}
+.modes button em{font-style:normal;font-size:11px;color:#9aa4b2;margin-left:3px}
+.modes button.on{background:#1565c0;border-color:#1565c0;color:#fff;
+  box-shadow:0 3px 10px rgba(21,101,192,.22)}
+.modes button.on em{color:#cfe3ff}
+.step{text-align:right;font-size:13px;color:#7a8698;margin:0 2px 6px}
+.card{background:#fff;border:1px solid #e4e8ef;border-radius:16px;
+  box-shadow:0 3px 14px rgba(30,50,80,.06);overflow:hidden}
+.quiz{padding:16px 14px 8px;text-align:center}
+.quiz .lbl{font-size:13px;color:#8b95a5;letter-spacing:2px}
+.quiz .target{display:block;font-size:30px;font-weight:800;margin-top:4px;color:#1565c0}
+/* 题名后的机动车号牌代号：小小字、灰、半角括号，不抢题目视觉 */
+.quiz .plate{display:inline-block;margin-left:7px;font-size:13px;font-weight:600;
+  color:#8490a0;letter-spacing:.4px;white-space:nowrap;vertical-align:middle}
+.status{text-align:center;font-size:14px;min-height:22px;padding:2px 10px 10px;color:#7a8698;transition:color .2s}
+.status.bad{color:#d32f2f;font-weight:700}
+.status.good{color:#2e9e4f;font-weight:700}
+.mapwrap{position:relative;background:#fff;border-top:1px solid #eef1f5;
+  border-bottom:1px solid #eef1f5;overflow:hidden}
+#map{display:block;width:100%;height:auto;touch-action:none;cursor:crosshair}
+/* 老引擎：一个 path 同时承担「填充命中」与「边界描边」。
+   同源全精度数据下相邻区共享边逐点一致，两条描边精确重合 = 一条线，
+   不需要任何后处理去重，也不需要额外的边界层。 */
+.hit{fill:#fff;stroke:var(--lstroke,#2b2b2b);stroke-width:var(--lw,1.1px);
+  stroke-linejoin:round;vector-effect:non-scaling-stroke;cursor:pointer;
+  opacity:var(--lop,1);pointer-events:fill}
+.hit.done,.hit.miss{opacity:1}
+.hit.done{fill:#dcf3e3;stroke:#2e9e4f;stroke-width:1.6px;cursor:default}
+.hit.miss{fill:#ffe3e1;stroke:#e53935;stroke-width:1.8px}
+/* 当前正问的小区域：单独挂一条透明粗命中边 */
+.armed{fill:none;stroke:transparent;stroke-width:var(--armed,20px);
+  stroke-linejoin:round;vector-effect:non-scaling-stroke;pointer-events:all}
+.outline{fill:none;stroke:#5a6b83;stroke-width:var(--olw,1.25px);
+  stroke-linejoin:round;vector-effect:non-scaling-stroke;pointer-events:none;
+  opacity:var(--oop,1)}
+.zoom{display:flex;justify-content:flex-end;gap:6px;padding:8px 10px;
+  background:#fff;border-bottom:1px solid #eef1f5}
+.zoom button{width:34px;height:34px;border:1px solid #dfe4ec;border-radius:10px;
+  background:rgba(255,255,255,.92);font-size:17px;color:#334;line-height:1;
+  box-shadow:0 2px 6px rgba(0,0,0,.08)}
+.zoom button:active{background:#e9eef6}
+.bar{height:6px;background:#eceff4;border-radius:99px;margin:12px 4px 0;overflow:hidden}
+.bar>i{display:block;height:100%;width:0;background:linear-gradient(90deg,#42a5f5,#2e9e4f);
+  border-radius:99px;transition:width .35s}
+.foot{display:flex;align-items:center;justify-content:space-between;
+  font-size:13px;color:#7a8698;padding:10px 4px 0}
+.foot b{color:#1c2430}
+#restart{border:1px solid #dfe4ec;background:#fff;border-radius:10px;
+  padding:6px 12px;font-size:13px;color:#1565c0}
+.tip{font-size:12px;color:#9aa4b2;text-align:center;margin-top:12px;line-height:1.65}
+.board{margin-top:20px}
+.board h2{font-size:15px;margin:0 0 3px;color:#1c2430}
+.board h2::before{content:'';display:inline-block;width:4px;height:14px;
+  background:#1565c0;border-radius:2px;margin-right:7px;vertical-align:-2px}
+.board .note{font-size:11px;color:#9aa4b2;font-weight:400;margin-left:4px}
+.rec{background:#fff;border:1px solid #e4e8ef;border-radius:14px;
+  padding:12px 12px 10px;margin-top:9px;box-shadow:0 2px 10px rgba(30,50,80,.04)}
+.rec h3{font-size:13px;margin:0;color:#334155;display:flex;
+  justify-content:space-between;align-items:center}
+.rec h3 span{font-size:11px;color:#9aa4b2;font-weight:400}
+.stats{display:flex;gap:7px;margin:10px 0 8px}
+.stat{flex:1;background:#f6f8fb;border-radius:10px;padding:8px 3px;text-align:center}
+.stat b{display:block;font-size:15px;color:#1565c0;line-height:1.35}
+.stat span{font-size:10px;color:#8b95a5}
+.list{max-height:154px;overflow:auto;font-size:12px;color:#5c6878}
+.row{display:grid;grid-template-columns:1.25fr 1fr 1fr 1fr;align-items:center;
+  column-gap:4px;padding:5px 3px;border-top:1px dashed #eef1f5;
+  font-variant-numeric:tabular-nums}
+.row>span{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left}
+.row>span:nth-child(4){text-align:right}
+.row.best{background:#eaf3ff;border-radius:6px;font-weight:700;color:#0d47a1}
+.row.new{background:#fff8e1;border-radius:6px;font-weight:700;color:#8a6100}
+.row .t{color:#9aa4b2;font-size:11px;white-space:nowrap}
+.empty{font-size:12px;color:#9aa4b2;padding:6px 0 2px}
+.boardfoot{font-size:11px;color:#a3acba;text-align:center;margin-top:9px;line-height:1.6}
+#flash{position:fixed;inset:0;z-index:50;pointer-events:none;opacity:0;
+  background:rgba(229,57,53,.34);box-shadow:inset 0 0 0 10px #e53935}
+#flash.on{animation:flash .58s ease-out}
+@keyframes flash{0%{opacity:0}12%{opacity:1}100%{opacity:0}}
+.shake{animation:shake .38s}
+@keyframes shake{0%,100%{transform:translateX(0)}20%{transform:translateX(-6px)}
+  40%{transform:translateX(6px)}60%{transform:translateX(-4px)}80%{transform:translateX(4px)}}
+#fx{position:fixed;inset:0;z-index:55;pointer-events:none}
+#bingo{position:fixed;z-index:56;pointer-events:none;opacity:0;
+  font-size:36px;font-weight:900;letter-spacing:2px;color:#ff7043;
+  text-shadow:0 2px 0 #fff,0 4px 14px rgba(255,112,67,.5);
+  transform:translate(-50%,-50%)}
+#bingo.go{animation:bingo .95s cubic-bezier(.2,.8,.3,1) forwards}
+@keyframes bingo{
+  0%{opacity:0;transform:translate(-50%,-50%) scale(.35) rotate(-10deg)}
+  22%{opacity:1;transform:translate(-50%,-50%) scale(1.18) rotate(5deg)}
+  55%{opacity:1;transform:translate(-50%,-105%) scale(1) rotate(0)}
+  100%{opacity:0;transform:translate(-50%,-190%) scale(.9) rotate(-4deg)}}
+#win{position:fixed;inset:0;z-index:60;display:none;align-items:center;justify-content:center;
+  background:rgba(244,246,249,.96);padding:24px}
+#win.show{display:flex}
+.wincard{background:#fff;border:1px solid #e4e8ef;border-radius:22px;padding:30px 26px;
+  text-align:center;box-shadow:0 10px 40px rgba(30,50,80,.12);max-width:340px;width:100%}
+.wincard .emoji{font-size:52px}
+.wincard h2{margin:8px 0 6px;font-size:22px}
+.wincard p{margin:6px 0;color:#6b7688;font-size:15px;line-height:1.7}
+.wincard button{margin-top:18px;width:100%;padding:13px;border:0;border-radius:12px;
+  background:#1565c0;color:#fff;font-size:16px;font-weight:700}
+
+/* ============ 全屏地图基底 + 悬浮 HUD ============ */
+:root{
+  --lw:1.1px; --lop:1; --oop:1; --olw:1.25px; --lstroke:#2b2b2b;
+  --armed:2px;
+  --glass:rgba(255,255,255,.80); --glassEdge:rgba(255,255,255,.92);
+  --hudShadow:0 10px 34px rgba(30,50,80,.15),0 2px 8px rgba(30,50,80,.07);
+  --hudBlur:blur(16px) saturate(1.3);
+}
+html,body{height:100%;overflow:hidden;overscroll-behavior:none;
+  background:radial-gradient(1300px 900px at 50% 42%,#fff 0%,#f8fafd 68%,#eaf0f7 100%)}
+/* 手势期间关掉毛玻璃：合成器不必每帧重新模糊 HUD 底下那张移动的地图 */
+body.gesturing{--hudBlur:none}
+#app{position:fixed;inset:0;z-index:1;max-width:none;margin:0;padding:0}
+#app .card{background:transparent;border:0;border-radius:0;box-shadow:none;overflow:visible;pointer-events:none}
+#app .mapwrap{position:fixed;inset:0;z-index:0;background:transparent;
+  border:0;overflow:hidden;pointer-events:auto}
+#map{display:block;width:100%;height:100%;touch-action:none;cursor:crosshair}
+/* 拖动/捏合期间把整张 SVG 提升为合成层，用 GPU 位移代替逐帧重写 viewBox */
+#map.gpu{will-change:transform;transform:translateZ(0)}
+
+/* 所有 HUD 都是半透明毛玻璃小窗 */
+#app .hd,#app .step,#app .modes,#app .menubar,#app .zoom,#app .quiz,
+#app .status,#app .bar,#app .foot,#app .tip,#app .board{
+  pointer-events:auto;background:var(--glass);border:1px solid var(--glassEdge);
+  box-shadow:var(--hudShadow);backdrop-filter:var(--hudBlur);-webkit-backdrop-filter:var(--hudBlur)}
+#app .hd{position:fixed;top:14px;left:14px;z-index:22;margin:0;gap:12px;
+  padding:9px 10px 9px 14px;border-radius:16px;max-width:min(52vw,330px)}
+#app .hd h1{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#app .snd{width:32px;height:30px;flex:none;background:rgba(255,255,255,.7);font-size:15px}
+#app .step{position:fixed;top:14px;right:14px;z-index:22;margin:0;
+  padding:10px 13px;border-radius:14px;font-size:12px;color:#5a6678}
+#app .modes,#app .menubar{position:fixed;top:66px;left:50%;transform:translateX(-50%);
+  z-index:26;width:min(340px,calc(100vw - 28px));margin:0;padding:7px;
+  border-radius:16px;display:flex;gap:7px}
+#app .modes button{flex:1;padding:9px 6px;font-size:12.5px;border-radius:10px}
+#app .menubtn{border:1px solid #dfe4ec;border-radius:10px;box-shadow:none;
+  background:rgba(255,255,255,.85);padding:9px 11px;font-size:13px;width:100%}
+#menupanel{position:fixed;top:118px;left:50%;transform:translateX(-50%);
+  z-index:27;width:min(340px,calc(100vw - 28px));margin:0;padding:7px;
+  border-radius:14px;background:rgba(255,255,255,.95);pointer-events:auto;
+  box-shadow:var(--hudShadow);backdrop-filter:var(--hudBlur);-webkit-backdrop-filter:var(--hudBlur);
+  max-height:min(62vh,540px);overflow:auto;-webkit-overflow-scrolling:touch}
+#app .quiz{position:fixed;left:50%;transform:translateX(-50%);z-index:23;
+  bottom:104px;width:min(430px,calc(100vw - 28px));padding:13px 16px 12px;
+  border-radius:18px;text-align:center}
+#app .quiz .lbl{font-size:11px;letter-spacing:3px;color:#8b95a5}
+#app .quiz .target{font-size:27px;margin-top:2px;word-break:break-all;line-height:1.25}
+#app .status{position:fixed;left:50%;transform:translateX(-50%);z-index:23;
+  bottom:74px;width:min(430px,calc(100vw - 28px));padding:6px 12px;
+  border-radius:11px;font-size:12px;min-height:0;text-align:center}
+#app .bar{position:fixed;left:50%;transform:translateX(-50%);z-index:23;
+  bottom:61px;width:min(430px,calc(100vw - 28px));height:5px;margin:0;
+  border-radius:99px;background:rgba(236,239,244,.85);border:0;box-shadow:none;
+  backdrop-filter:none;-webkit-backdrop-filter:none}
+#app .foot{position:fixed;left:50%;transform:translateX(-50%);z-index:23;
+  bottom:12px;width:min(430px,calc(100vw - 28px));margin:0;padding:9px 13px;
+  border-radius:14px;font-size:12px;gap:8px}
+#app .zoom{position:fixed;right:14px;top:50%;transform:translateY(-50%);z-index:22;
+  flex-direction:column;gap:6px;padding:7px;border-radius:16px;background:transparent;
+  border:0;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}
+#app .zoom button{width:38px;height:38px;border-radius:12px;border:1px solid var(--glassEdge);
+  background:rgba(255,255,255,.94);box-shadow:var(--hudShadow);font-size:17px;color:#334}
+
+/* 说明 / 战绩默认收起成圆钮，点开才铺开 */
+#app .tip,#app .board{position:fixed;top:118px;z-index:25;margin:0;
+  width:36px;height:36px;border-radius:50%;overflow:hidden;cursor:pointer;
+  padding:0;font-size:0;line-height:36px;text-align:center;color:transparent}
+#app .tip{left:14px}
+#app .board{right:14px}
+#app .tip::before{content:'ⓘ';position:absolute;inset:0;font-size:17px;color:#1565c0;
+  display:flex;align-items:center;justify-content:center}
+#app .board>h2{font-size:0;margin:0;height:36px;display:flex;
+  align-items:center;justify-content:center}
+#app .board>h2>*{display:none}
+#app .board>h2::before{content:'🏆';font-size:16px;width:auto;height:auto;
+  background:none;border-radius:0;margin:0;display:inline}
+#app .board>*:not(h2){display:none}
+#app .tip.open,#app .board.open{width:min(350px,calc(100vw - 28px));height:auto;
+  max-height:62vh;overflow:auto;border-radius:16px;padding:14px 16px;
+  text-align:left;font-size:12px;line-height:1.7;color:#8b95a5;
+  background:rgba(255,255,255,.95);cursor:default}
+#app .tip.open::before{display:none}
+#app .board.open>h2{font-size:14px;height:auto;display:block;margin:0 0 8px;color:#1c2430}
+#app .board.open>h2>*{display:inline}
+#app .board.open>h2 .note{font-size:11px}
+#app .board.open>h2::before{content:'🏆 ';font-size:14px}
+#app .board.open>*:not(h2){display:block}
+#app .board.open .rec{margin-top:8px;background:rgba(246,248,251,.9)}
+#app .board.open .boardfoot{margin-top:9px}
+#win{background:rgba(238,242,247,.72);backdrop-filter:var(--hudBlur);
+  -webkit-backdrop-filter:var(--hudBlur)}
+@media (max-width:560px){
+  #app .hd h1{font-size:12px}
+  #app .quiz .target{font-size:23px}
+  #app .quiz .plate{font-size:12px;margin-left:5px}
+  #app .modes,#app .menubar{top:62px}
+  #menupanel{top:114px}
+  #app .tip,#app .board{top:112px}
+  #app .quiz{bottom:100px}
+}
+@media (min-width:900px){
+  #app .quiz .target{font-size:31px}
+  #app .hd h1{font-size:15px}
+  #app .modes,#app .menubar{width:400px}
+}
+
+
+/* 站点版：标题栏「返回菜单」是真链接，不是浮层开关 */
+#app .homebtn{width:auto;height:30px;flex:none;padding:0 9px;display:flex;
+  align-items:center;justify-content:center;text-decoration:none;white-space:nowrap;
+  font-size:12px;font-weight:600;color:#1565c0;background:rgba(232,241,253,.9);
+  border:1px solid #cfe0f6;border-radius:10px;cursor:pointer}
+/* INTRO_CSS_START */
+
+#app .intro{position:fixed;left:50%;transform:translateX(-50%);z-index:23;
+  bottom:196px;width:min(430px,calc(100vw - 28px));padding:10px 13px;
+  border-radius:14px;font-size:11.5px;line-height:1.72;color:#5a6678;
+  text-align:left;pointer-events:none;background:var(--glass);
+  border:1px solid var(--glassEdge);box-shadow:var(--hudShadow);
+  backdrop-filter:var(--hudBlur);-webkit-backdrop-filter:var(--hudBlur)}
+#app .intro b{display:block;font-size:10px;letter-spacing:1.6px;color:#1565c0;
+  margin-bottom:3px;font-weight:700}
+#app .intro.off{display:none}
+#introSetting{margin-top:10px;padding-top:9px;border-top:1px solid #e1e8f1;
+  display:flex;align-items:center;gap:9px;flex-wrap:wrap;font-size:12px;color:#334;
+  line-height:1.5;cursor:default}
+#introSetting label{display:flex;align-items:center;gap:7px;cursor:pointer;font-weight:600}
+#introSetting input{width:34px;height:19px;accent-color:#1565c0;cursor:pointer;flex:none}
+#introSetting .ttl{flex-basis:100%;font-size:10.5px;letter-spacing:1.2px;color:#1565c0;font-weight:700}
+#introSetting .hint{flex-basis:100%;font-size:10.5px;color:#9aa4b2;font-weight:400}
+#app .tip:not(.open) #introSetting{display:none}
+@media (max-width:560px){#app .intro{bottom:190px}}
+/* INTRO_CSS_END */
+/* PY_CSS_START */
+
+#target{line-height:1.34}
+#target .pyprefix{font-size:.62em;font-weight:400;color:#aab5c3;
+  letter-spacing:1px;margin-right:2px;vertical-align:baseline}
+#target .pywrap{display:inline-flex;flex-wrap:wrap;align-items:flex-end;
+  justify-content:center;vertical-align:baseline}
+#target ruby{ruby-align:center;white-space:nowrap}
+#target rt{font-size:9.5px;color:#8fa1ba;font-weight:400;line-height:1.05;
+  letter-spacing:0;transform:translateY(1px);text-transform:lowercase;
+  font-family:"Noto Sans CJK SC","WenQuanYi Micro Hei","DejaVu Sans",sans-serif}
+#target .py-long rt{font-size:8px}
+@media (max-width:560px){
+  #target rt{font-size:9px}
+  #target .py-long rt{font-size:7.5px}
+}
+/* PY_CSS_END */
+/* UI_CSS_START */
+/* ===== 界面定稿 v3：底部工具条 + ☰ 快捷菜单 =====
+   沿用正式页 --glass / --glassEdge / --hudShadow 视觉语言。
+   🔊 / 🌗 显示模式 / ⓘ / 🏆 收进 ☰；☰ 只出小菜单（含「返回菜单页面」），
+   点「返回菜单页面」才显示全部地图。工具条整体放到简介窗下边。 */
+:root{--railW:36px;--railGap:10px;
+  --barH:calc(var(--railW) + 18px);
+  --barBottom:calc(12px + env(safe-area-inset-bottom));
+  --introBottom:calc(var(--barBottom) + var(--barH) + 10px)}
+
+/* ---- 底部居中横向胶囊条（无 transform，避免成为 fixed 包含块） ---- */
+#app .rail{
+  position:fixed;left:0;right:0;bottom:var(--barBottom);top:auto;z-index:28;
+  width:max-content;max-width:calc(100vw - 28px);margin:0 auto;
+  display:flex;flex-direction:row;align-items:center;justify-content:center;
+  gap:var(--railGap);padding:8px 10px;border-radius:19px;
+  background:var(--glass);border:1px solid var(--glassEdge);
+  box-shadow:var(--hudShadow);pointer-events:auto;
+}
+#app .rail > *{
+  flex:none;width:var(--railW);height:var(--railW);min-width:0;min-height:0;
+  margin:0;padding:0;border-radius:11px;overflow:hidden;
+  display:flex;align-items:center;justify-content:center;
+  font-size:15px;line-height:1;color:#33445c;cursor:pointer;
+  background:rgba(255,255,255,.92);border:1px solid var(--glassEdge);
+  box-shadow:0 2px 8px rgba(30,50,80,.10);
+  text-decoration:none;font-family:inherit;
+  transition:transform .15s ease,background .2s ease;
+}
+#app .rail > *:active{transform:scale(.9);background:#fff}
+#app .rail .zbtn{font-size:17px}
+#app .zoom{display:none!important}
+/* 菜单按钮：三条杠用纯 CSS 色块画，不依赖手机字体里有没有 U+2630 字形 */
+#app .rail .rail-menu{display:flex;flex-direction:column;justify-content:center;
+  gap:3px;width:18px;height:14px;pointer-events:none;flex:none}
+#app .rail .rail-menu i{display:block;width:100%;height:2px;
+  border-radius:2px;background:#1565c0;flex:none}
+#app .rail .homebtn{
+  width:var(--railW)!important;height:var(--railW)!important;
+  min-width:0!important;min-height:0!important;padding:0!important;
+  border-radius:11px!important;display:flex!important;
+  align-items:center!important;justify-content:center!important;
+  font-size:0!important;color:transparent;background:rgba(255,255,255,.92)!important;
+  border:1px solid var(--glassEdge)!important;box-shadow:0 2px 8px rgba(30,50,80,.10)!important;
+}
+/* 音效节点收进菜单，不再常驻 */
+#app #sound{display:none!important}
+
+/* ---- ☰ 快捷菜单浮层：只有 4 项，不列任何地图 ---- */
+#uiQuickMenu{
+  position:fixed;left:0;right:0;bottom:var(--introBottom);z-index:62;
+  width:min(320px,calc(100vw - 28px));max-height:56vh;margin:0 auto;
+  display:none;flex-direction:column;gap:2px;padding:8px;
+  border-radius:16px;overflow:auto;-webkit-overflow-scrolling:touch;
+  background:rgba(255,255,255,.97);border:1px solid var(--glassEdge);
+  box-shadow:var(--hudShadow);
+}
+#uiQuickMenu.on{display:flex}
+#uiQuickMenu .qm-item{
+  display:flex;align-items:center;gap:10px;width:100%;min-height:40px;
+  padding:9px 12px;border:0;border-radius:10px;background:transparent;
+  color:#33445c;font-size:13px;line-height:1.4;font-family:inherit;
+  text-align:left;text-decoration:none;cursor:pointer;box-sizing:border-box;
+}
+#uiQuickMenu .qm-item:hover,#uiQuickMenu .qm-item:active{background:#eef3fa}
+#uiQuickMenu .qm-ico{font-size:16px;width:22px;text-align:center;flex:none}
+#uiQuickMenu .qm-text{flex:1;min-width:0}
+#uiQuickMenu .qm-home{
+  margin-top:5px;padding-top:11px;border-top:1px solid #e6ecf4;
+  border-radius:0 0 10px 10px;color:#1565c0;font-weight:700;
+}
+/* ---- ☰ 里的显示模式三态（与 ⓘ 设置里的 #themeSelect 共用同一状态） ---- */
+#uiQuickMenu .qm-theme{
+  padding:8px 10px 9px;border-radius:10px;background:#f4f8fe;
+  border:1px solid #e6ecf4;margin:2px 0;
+}
+#uiQuickMenu .qm-theme-head{display:flex;align-items:center;gap:10px;
+  font-size:12px;font-weight:700;color:#33445c;line-height:1.4}
+#uiQuickMenu .qm-theme-head .qm-ico{font-size:15px}
+#uiQuickMenu .qm-theme-btns{display:flex;gap:5px;margin-top:7px}
+#uiQuickMenu .qm-theme-btns button{
+  flex:1;min-width:0;padding:7px 4px;border-radius:8px;
+  border:1px solid #dfe8f4;background:#fff;color:#6b7688;
+  font-family:inherit;font-size:11.5px;font-weight:700;cursor:pointer;
+  white-space:nowrap;text-align:center}
+#uiQuickMenu .qm-theme-btns button:hover{border-color:#9dc2f0;color:#1565c0}
+#uiQuickMenu .qm-theme-btns button.on{
+  background:#1565c0;border-color:#1565c0;color:#fff;
+  box-shadow:0 2px 8px rgba(21,101,192,.25)}
+html[data-theme="dark"] #uiQuickMenu .qm-theme{
+  background:rgba(30,43,62,.7);border-color:rgba(135,165,200,.24)}
+html[data-theme="dark"] #uiQuickMenu .qm-theme-head{color:#d8e6f6}
+html[data-theme="dark"] #uiQuickMenu .qm-theme-btns button{
+  background:#22304a;border-color:rgba(135,165,200,.28);color:#bcccdf}
+html[data-theme="dark"] #uiQuickMenu .qm-theme-btns button.on{
+  background:#2f6db5;border-color:#2f6db5;color:#fff}
+
+/* 快捷菜单铺开时简介让位，避免两层文字叠在一起 */
+#app.ui-quick-open .intro{opacity:0!important;pointer-events:none!important;
+  transition:opacity .2s ease}
+
+/* ---- 真实 #tip / .board：仍由 .open 展开成面板 ---- */
+#app .tip,#app .board{display:none!important}
+#app .tip.open,#app .board.open{
+  display:block!important;position:fixed;left:0;right:0;top:auto;
+  bottom:var(--introBottom);margin:0 auto;z-index:60;
+  width:min(350px,calc(100vw - 28px));height:auto;max-height:56vh;
+  overflow:auto;-webkit-overflow-scrolling:touch;
+  border-radius:16px;padding:14px 16px 12px;
+  background:rgba(255,255,255,.97);border:1px solid var(--glassEdge);
+  box-shadow:var(--hudShadow);
+  font-size:12px;line-height:1.75;color:#8b95a5;text-align:left;
+  cursor:default;opacity:1;pointer-events:auto;
+  backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
+}
+#app .tip.open::before{display:none!important}
+#app .board.open>h2{display:block;height:auto;margin:0 0 8px;
+  font-size:14px;color:#1c2430;line-height:1.5}
+#app .board.open>h2>*{display:inline}
+#app .board.open>h2::before{content:'🏆 ';display:inline;width:auto;height:auto;
+  background:none;border:0;margin:0;font-size:14px}
+#app .board.open>*:not(h2){display:block}
+#app .tip.open #introSetting{display:flex}
+#app .board.open .rec{margin-top:8px;background:rgba(246,248,251,.9)}
+#app .board.open .boardfoot{margin-top:9px}
+#uiSheet{display:flex;flex-direction:column;gap:8px;
+  margin-top:10px;padding-top:10px;border-top:1px solid #e1e8f1}
+#uiRestart{width:100%;padding:9px 0;border:1px solid #dfe4ec;border-radius:10px;
+  background:#fff;color:#1565c0;font-size:12px;font-weight:600;
+  font-family:inherit;cursor:pointer}
+#uiSheetClose{width:100%;height:34px;border:0;border-radius:10px;
+  background:#eef3fa;color:#33445c;font-size:12px;font-family:inherit;cursor:pointer}
+#app.ui-sheet-open .intro{opacity:0!important;pointer-events:none!important;
+  transition:opacity .2s ease}
+
+/* 全部地图菜单：保留原生的「整屏菜单页」样式，只由「返回菜单页面」唤出。
+   不压成小浮层，43 张地图卡片才有足够空间。 */
+#menupanel{z-index:80}
+
+/* ============ 常驻：左上题库名 / 右上题数 ============ */
+#app .hd{opacity:1!important;pointer-events:auto;
+  padding:8px 12px;border-radius:14px;max-width:min(58vw,340px)}
+#app .hd h1{font-size:13px}
+#app .step{opacity:1!important;pointer-events:auto}
+#app .modes,#app .menubar,#app .status,#app .bar,#app .foot{
+  display:none!important;opacity:0!important;pointer-events:none!important}
+
+/* ============ 题名：上部独亮，点击无任何反应 ============ */
+#app .quiz{
+  top:calc(92px + env(safe-area-inset-top));bottom:auto;
+  width:min(430px,calc(100vw - 96px));padding:12px 16px 11px;
+  background:rgba(255,255,255,.74);border-radius:18px;
+  box-shadow:0 8px 28px rgba(30,50,80,.11),0 2px 8px rgba(30,50,80,.05);
+  cursor:default;
+}
+#app .quiz .lbl{font-size:10px;letter-spacing:3px;color:#9aa6b6}
+#app .quiz .target{font-size:29px;line-height:1.3;margin-top:3px}
+
+/* ============ 地方简介：上移到工具条上方、点击穿透 ============ */
+#app .intro{
+  left:14px;right:14px;bottom:var(--introBottom);
+  top:auto;transform:none;width:auto;max-width:none;margin:0;
+  max-height:32vh;overflow:auto;-webkit-overflow-scrolling:touch;
+  padding:10px 14px 11px;border-radius:16px;z-index:24;
+  background:rgba(255,255,255,.76);border-color:rgba(255,255,255,.95);
+  box-shadow:0 6px 24px rgba(30,50,80,.09);
+  pointer-events:none;cursor:default;
+}
+#app .intro b{font-size:10px;letter-spacing:1.6px;margin-bottom:4px}
+#app .intro.off{display:none!important}
+
+@media (max-width:560px){
+  #app .quiz .target{font-size:26px}
+  #app .quiz{width:min(430px,calc(100vw - 88px))}
+  #app .hd h1{font-size:12px}
+}
+@media (min-width:900px){
+  #app .quiz .target{font-size:33px}
+  #app .rail{--railW:38px}
+  #app .hd h1{font-size:15px}
+  #app .intro{left:50%;right:auto;transform:translateX(-50%);
+    width:min(720px,calc(100vw - 28px));max-height:24vh}
+}
+@media (max-height:700px){
+  #app .rail{--railW:31px;--railGap:8px;padding:6px 8px}
+  #app .rail > *{border-radius:9px}
+  #app .quiz{top:calc(72px + env(safe-area-inset-top));padding:9px 14px}
+  #app .intro{max-height:26vh}
+}
+/* UI_CSS_END */
+
+
+
+/* DARK_CSS_START */
+/* ===== 深色模式：只改颜色，布局与交互原样 ===== */
+html[data-theme="dark"]{
+  --lstroke:#aebfd4;
+  --glass:rgba(20,28,40,.84);
+  --glassEdge:rgba(135,165,200,.22);
+  --hudShadow:0 10px 34px rgba(0,0,0,.55),0 2px 8px rgba(0,0,0,.35);
+  --hudBlur:blur(16px) saturate(1.15);
+  color-scheme:dark;
+}
+html[data-theme="dark"],html[data-theme="dark"] body{
+  background:radial-gradient(1300px 900px at 50% 42%,#1a2534 0%,#121b27 68%,#0b111a 100%);
+  color:#d8e3f0;
+}
+html[data-theme="dark"] #app{color:#d8e3f0}
+
+/* ---- 地图线稿：白底黑线 → 深底浅线 ----
+   LOD 会把 --lstroke 写成硬编码色，所以这里直接覆盖 stroke 声明，不动 LOD。 */
+html[data-theme="dark"] .hit{fill:#1a2736;stroke:#aebfd4}
+html[data-theme="dark"] .hit.done{fill:#1c5038;stroke:#66e29a}
+html[data-theme="dark"] .hit.miss{fill:#5b2626;stroke:#ff8080}
+html[data-theme="dark"] .outline{stroke:#8099b6}
+html[data-theme="dark"] .mapwrap{background:transparent;border-color:transparent}
+html[data-theme="dark"] .armed{stroke:transparent}
+
+/* ---- 题卡：题名 / 拼音 / 车牌 / 双语 ---- */
+html[data-theme="dark"] .quiz .lbl{color:#93a6bd}
+html[data-theme="dark"] #app .quiz .target,
+html[data-theme="dark"] .quiz .target{color:#8fc0ff}
+html[data-theme="dark"] .quiz .plate,
+html[data-theme="dark"] #app .quiz .plate{color:#9fb1c7}
+html[data-theme="dark"] #target rt{color:#93aac4}
+html[data-theme="dark"] .bisub{color:#9fb2c8!important}
+html[data-theme="dark"] .bimain{color:inherit}
+html[data-theme="dark"] #app .quiz{background:rgba(20,28,40,.80);border-color:rgba(135,165,200,.22)}
+
+/* ---- 常驻 HUD ---- */
+html[data-theme="dark"] #app .hd,
+html[data-theme="dark"] #app .step,
+html[data-theme="dark"] #app .quiz,
+html[data-theme="dark"] #app .tip,
+html[data-theme="dark"] #app .board,
+html[data-theme="dark"] #app .rail{
+  background:var(--glass);border:1px solid var(--glassEdge);
+  box-shadow:var(--hudShadow);backdrop-filter:var(--hudBlur);
+  -webkit-backdrop-filter:var(--hudBlur);
+}
+html[data-theme="dark"] #app .hd h1{color:#e2ecf8}
+html[data-theme="dark"] #app .step{color:#b6c7dc}
+html[data-theme="dark"] #app .status{color:#aabdd3}
+html[data-theme="dark"] .status.bad{color:#ff8f8f}
+html[data-theme="dark"] .status.good{color:#7ee2a3}
+
+/* ---- 底部工具条 4 格 ---- */
+html[data-theme="dark"] #app .rail > *{
+  background:rgba(30,41,57,.94)!important;
+  border:1px solid rgba(135,165,200,.26)!important;
+  color:#dce8f6;box-shadow:0 2px 8px rgba(0,0,0,.35);
+}
+html[data-theme="dark"] #app .rail > *:active{background:#2b3b52!important}
+html[data-theme="dark"] #app .rail .homebtn{
+  background:rgba(30,41,57,.94)!important;
+  border:1px solid rgba(135,165,200,.26)!important;
+  box-shadow:0 2px 8px rgba(0,0,0,.35)!important;
+}
+html[data-theme="dark"] #app .rail .rail-menu i{background:#8fc0ff}
+
+/* ---- ☰ 快捷菜单 ---- */
+html[data-theme="dark"] #uiQuickMenu{
+  background:rgba(23,32,45,.97);border-color:rgba(135,165,200,.26);
+  box-shadow:var(--hudShadow);
+}
+html[data-theme="dark"] #uiQuickMenu .qm-item{color:#d8e6f6}
+html[data-theme="dark"] #uiQuickMenu .qm-item:hover,
+html[data-theme="dark"] #uiQuickMenu .qm-item:active{background:#2b3b52}
+html[data-theme="dark"] #uiQuickMenu .qm-home{
+  border-top-color:rgba(135,165,200,.24);color:#8fc0ff;
+}
+
+/* ---- 地方简介 ---- */
+html[data-theme="dark"] #app .intro{
+  background:rgba(20,28,40,.82);border-color:rgba(135,165,200,.24);
+  box-shadow:0 6px 24px rgba(0,0,0,.42);color:#c2d2e6;
+}
+html[data-theme="dark"] #app .intro b{color:#8fc0ff}
+
+/* ---- ⓘ / 🏆 原生面板 ---- */
+html[data-theme="dark"] #app .tip.open,
+html[data-theme="dark"] #app .board.open{
+  background:rgba(23,32,45,.97)!important;
+  border-color:rgba(135,165,200,.26);
+  box-shadow:var(--hudShadow);color:#bcccdf;
+}
+html[data-theme="dark"] #app .board.open>h2{color:#e2ecf8}
+html[data-theme="dark"] #introSetting{border-top-color:rgba(135,165,200,.24);color:#c2d2e6}
+html[data-theme="dark"] #introSetting .ttl{color:#8fc0ff}
+html[data-theme="dark"] #introSetting .hint{color:#9fb2c8}
+html[data-theme="dark"] #uiSheet{border-top-color:rgba(135,165,200,.24)}
+html[data-theme="dark"] #uiRestart{background:#22304a;color:#8fc0ff;border-color:rgba(135,165,200,.3)}
+html[data-theme="dark"] #uiSheetClose{background:#2b3b52;color:#dce8f6}
+html[data-theme="dark"] .boardfoot{color:#9fb2c8}
+html[data-theme="dark"] .rec{background:rgba(30,41,57,.9);border-color:rgba(135,165,200,.24)}
+html[data-theme="dark"] .row.best{background:#213d63;color:#a9d0ff}
+html[data-theme="dark"] .row.new{background:#4a3c18;color:#ffd889}
+html[data-theme="dark"] .stat{background:#202d40;color:#d8e3f0}
+html[data-theme="dark"] .foot b{color:#e2ecf8}
+
+/* ---- 主题三态控件（与「显示地方简介」并列） ---- */
+.theme-row{display:flex!important;align-items:center;gap:9px;flex-basis:100%;
+  margin-top:2px;font-weight:400!important;cursor:default}
+.theme-row .theme-label{flex:1;min-width:0;white-space:nowrap}
+.theme-row select{flex:none;max-width:150px;padding:5px 8px;border-radius:9px;
+  border:1px solid rgba(135,165,200,.3);background:#fff;color:#1c2430;
+  font-size:12px;font-family:inherit;cursor:pointer}
+html[data-theme="dark"] .theme-row select{
+  background:#22304a;color:#e2ecf8;border-color:rgba(135,165,200,.34)}
+
+/* ---- 整屏菜单页（单品 / 全集） ---- */
+html[data-theme="dark"] #menupanel{background:rgba(9,14,22,.72);color:#d8e3f0}
+html[data-theme="dark"] #menupanel .home-sheet{
+  background:rgba(21,30,43,.94);border-color:rgba(135,165,200,.26);
+  box-shadow:0 26px 76px rgba(0,0,0,.6);color:#d8e3f0}
+html[data-theme="dark"] #menupanel .home-brand h2{color:#e6effb}
+html[data-theme="dark"] #menupanel .home-brand p{color:#9fb2c8}
+html[data-theme="dark"] #menupanel .home-x{
+  background:#22304a;border-color:rgba(135,165,200,.3);color:#cbd9ea}
+html[data-theme="dark"] #menupanel .home-x:hover{background:#2b3b52;color:#8fc0ff}
+html[data-theme="dark"] #menupanel .home-stat{
+  background:linear-gradient(180deg,#22304a,#1a2638);
+  border-color:rgba(135,165,200,.26);color:#dce8f6}
+html[data-theme="dark"] #menupanel .home-stat b{color:#8fc0ff}
+html[data-theme="dark"] #menupanel .home-stat span{color:#9fb2c8}
+html[data-theme="dark"] #menupanel .home-search{
+  background:#1a2638;border-color:rgba(135,165,200,.28);color:#b6c7dc}
+html[data-theme="dark"] #menupanel .home-search input{background:transparent;color:#e2ecf8}
+html[data-theme="dark"] #menupanel .home-chip{
+  background:#22304a;border-color:rgba(135,165,200,.3);color:#c2d2e6}
+html[data-theme="dark"] #menupanel .home-chip.on{
+  background:#2f6db5;border-color:#2f6db5;color:#fff}
+html[data-theme="dark"] #menupanel .home-opt,
+html[data-theme="dark"] #menupanel .home-opt .home-start,
+html[data-theme="dark"] #menupanel .home-esc{color:#9fb2c8}
+html[data-theme="dark"] #menupanel .home-sec-h{color:#a9bed6}
+html[data-theme="dark"] #menupanel .home-sec-h i{color:#8fa3bc}
+html[data-theme="dark"] #menupanel .mitem{
+  background:#1c2839;border-color:rgba(135,165,200,.24);color:#dce8f6}
+html[data-theme="dark"] #menupanel .mitem .nm{color:#e2ecf8}
+html[data-theme="dark"] #menupanel .mitem .sub,
+html[data-theme="dark"] #menupanel .mitem .meta{color:#9fb2c8}
+html[data-theme="dark"] #menupanel .mitem .rec{color:#7ee2a3}
+html[data-theme="dark"] #menupanel .mitem .rec.none{color:#7a8ca4}
+html[data-theme="dark"] #menupanel .home-empty{color:#9fb2c8}
+html[data-theme="dark"] #menupanel .home-foot{
+  border-top-color:rgba(135,165,200,.24);color:#8fa3bc}
+html[data-theme="dark"] #uiAllMaps{
+  background:#213d63!important;border-color:rgba(135,165,200,.34)!important;
+  color:#cfe0f8!important}
+html[data-theme="dark"] #uiAllMaps a{color:#8fc0ff!important}
+
+/* ---- 反馈 / 通关 ---- */
+html[data-theme="dark"] #flash{background:rgba(229,57,53,.30);
+  box-shadow:inset 0 0 0 10px #ff6b6b}
+html[data-theme="dark"] #bingo{color:#ffab7a;
+  text-shadow:0 2px 0 #0b111a,0 4px 14px rgba(255,140,80,.45)}
+html[data-theme="dark"] #win{background:rgba(9,14,22,.86)}
+html[data-theme="dark"] .wincard{
+  background:#1a2638;border-color:rgba(135,165,200,.26);
+  box-shadow:0 10px 40px rgba(0,0,0,.6);color:#dce8f6}
+html[data-theme="dark"] .wincard p{color:#a9bed6}
+html[data-theme="dark"] .wincard button,
+html[data-theme="dark"] #playagain{background:#2f6db5;color:#fff}
+html[data-theme="dark"] #restart{background:#22304a;color:#8fc0ff;
+  border-color:rgba(135,165,200,.3)}
+/* DARK_CSS_END */
+/* QUIZ_CSS_START */
+/* ===== 玩法移植 v1：跳过 / 学习模式 / 绿黄常驻 / HUD / 统一设置 ===== */
+/* ---- 跳过：琥珀常驻（与既有绿色 done 同级） ---- */
+.hit.skipped,.line.skipped{opacity:1}
+.hit.skipped{fill:#fff2d3;stroke:#e0a53a;stroke-width:1.6px;cursor:default}
+html[data-theme="dark"] .hit.skipped{fill:#57441a;stroke:#ffd889;stroke-width:1.6px}
+
+/* ---- 游戏 HUD：题名下方一条细线 + 计数 + 两个操作，不恢复旧卡片 ---- */
+#qHud{position:fixed;left:0;right:0;z-index:26;pointer-events:none;
+  top:calc(178px + env(safe-area-inset-top));
+  width:min(430px,calc(100vw - 96px));margin:0 auto;
+  display:flex;flex-direction:column;align-items:center;gap:7px}
+#qhFill{display:block;height:3px;width:0;border-radius:3px;
+  background:linear-gradient(90deg,#42a5f5,#2e9e4f);transition:width .35s ease}
+#qHud .qh-bar{width:100%;height:3px;border-radius:3px;
+  background:rgba(120,175,205,.18);overflow:hidden}
+#qHud .qh-row{display:flex;align-items:center;gap:7px;pointer-events:auto;
+  padding:6px 8px 6px 12px;border-radius:999px;
+  background:var(--glass);border:1px solid var(--glassEdge);
+  box-shadow:var(--hudShadow);backdrop-filter:var(--hudBlur);
+  -webkit-backdrop-filter:var(--hudBlur)}
+#qhCnt{font-size:11px;letter-spacing:.3px;color:#4c6a85;
+  font-variant-numeric:tabular-nums;white-space:nowrap}
+#qHud button{appearance:none;border:1px solid rgba(70,140,175,.24);
+  background:rgba(255,255,255,.86);color:#456f8c;border-radius:999px;
+  padding:5px 10px;font-size:11px;font-weight:700;line-height:1;
+  font-family:inherit;cursor:pointer;white-space:nowrap}
+#qHud button:active{transform:scale(.94)}
+#qHud button.qh-skip{border-color:rgba(224,165,58,.5);color:#a5700f}
+#qHud button[hidden]{display:none}
+html[data-theme="dark"] #qHud .qh-bar{background:rgba(135,165,200,.2)}
+html[data-theme="dark"] #qHud .qh-row{background:rgba(23,32,45,.92);
+  border-color:rgba(135,165,200,.26)}
+html[data-theme="dark"] #qhCnt{color:#b6c7dc}
+html[data-theme="dark"] #qHud button{background:#22304a;color:#cfe0f6;
+  border-color:rgba(135,165,200,.3)}
+html[data-theme="dark"] #qHud button.qh-skip{color:#ffd889;
+  border-color:rgba(255,216,137,.42)}
+
+/* ---- 「下一题 →」：只在跳过后出现 ---- */
+#qNext{display:none;position:fixed;z-index:41;left:50%;top:57%;
+  transform:translateX(-50%);appearance:none;border:0;border-radius:999px;
+  background:#1565c0;color:#fff;font-size:14px;font-weight:700;letter-spacing:.6px;
+  padding:12px 26px;cursor:pointer;font-family:inherit;
+  box-shadow:0 6px 24px rgba(21,101,192,.32)}
+#qNext.show{display:block;animation:qNextIn .3s cubic-bezier(.2,.8,.3,1)}
+#qNext:active{transform:translateX(-50%) scale(.95)}
+@keyframes qNextIn{from{opacity:0;transform:translateX(-50%) translateY(9px)}
+  to{opacity:1;transform:translateX(-50%) translateY(0)}}
+html[data-theme="dark"] #qNext{background:#2f6db5}
+
+/* ---- 答题反馈：v3 把 .status 收起了，这里单独给一条可见浮字 ---- */
+#qToast{position:fixed;z-index:42;top:33%;left:50%;transform:translateX(-50%);
+  max-width:min(88vw,520px);padding:9px 18px;border-radius:999px;
+  font-size:13px;font-weight:700;letter-spacing:.2px;white-space:normal;
+  text-align:center;line-height:1.55;pointer-events:none;opacity:0;
+  transition:opacity .22s ease;background:rgba(255,255,255,.94);color:#456f8c;
+  box-shadow:0 4px 20px rgba(30,90,125,.14)}
+#qToast.show{opacity:1}
+#qToast.good{color:#2e9e4f}
+#qToast.bad{color:#d32f2f}
+#qToast.skip{color:#a5700f}
+#qToast.name{border-radius:16px}
+html[data-theme="dark"] #qToast{background:rgba(23,32,45,.95);color:#c8d8ec}
+html[data-theme="dark"] #qToast.good{color:#7ee2a8}
+html[data-theme="dark"] #qToast.bad{color:#ff8f8f}
+html[data-theme="dark"] #qToast.skip{color:#ffd889}
+
+/* ---- 统一 ⚙️ 设置：纯色半透明遮罩，不用全屏模糊（WebView 合成层坑） ---- */
+#qSettings{position:fixed;inset:0;z-index:76;display:none;
+  align-items:center;justify-content:center;padding:18px;
+  background:rgba(232,243,251,.88)}
+#qSettings.show{display:flex}
+html[data-theme="dark"] #qSettings{background:rgba(9,15,24,.9)}
+.qs-panel{width:100%;max-width:380px;max-height:86vh;overflow-y:auto;
+  background:#fff;border:1px solid #e4e8ef;border-radius:20px;
+  padding:16px 16px 14px;box-shadow:0 16px 50px rgba(30,60,95,.18);
+  -webkit-overflow-scrolling:touch}
+html[data-theme="dark"] .qs-panel{background:#172030;
+  border-color:rgba(135,165,200,.26);color:#d8e6f6}
+.qs-head{display:flex;align-items:center;justify-content:space-between;
+  margin-bottom:12px}
+.qs-head b{font-size:16px;color:#17536f;letter-spacing:.5px}
+html[data-theme="dark"] .qs-head b{color:#e2ecf8}
+.qs-head button{appearance:none;border:0;background:#f1f5f9;color:#7a8fa1;
+  width:28px;height:28px;border-radius:50%;font-size:13px;cursor:pointer}
+html[data-theme="dark"] .qs-head button{background:#22304a;color:#bcccdf}
+.qs-group{font-size:10.5px;letter-spacing:1.4px;font-weight:800;
+  color:#1565c0;margin:14px 0 7px}
+html[data-theme="dark"] .qs-group{color:#8fc0ff}
+.qs-row{display:flex;align-items:center;justify-content:space-between;gap:10px;
+  padding:8px 2px;border-bottom:1px solid #eef2f7;font-size:12.5px;
+  color:#3d5b6e;font-weight:600}
+.qs-row:last-child{border-bottom:0}
+html[data-theme="dark"] .qs-row{border-bottom-color:rgba(135,165,200,.16);
+  color:#c2d2e6}
+.qs-row .qs-sw{appearance:none;min-width:52px;border:1px solid #dfe4ec;
+  background:#f8fafc;color:#6b7688;border-radius:999px;padding:6px 10px;
+  font-size:11px;font-weight:700;font-family:inherit;cursor:pointer}
+.qs-row .qs-sw.on{background:#1565c0;border-color:#1565c0;color:#fff}
+html[data-theme="dark"] .qs-row .qs-sw{background:#22304a;color:#bcccdf;
+  border-color:rgba(135,165,200,.3)}
+html[data-theme="dark"] .qs-row .qs-sw.on{background:#2f6db5;border-color:#2f6db5;color:#fff}
+.qs-tri{display:flex;gap:5px;width:100%;margin:2px 0 6px}
+.qs-tri button{flex:1;min-width:0;padding:7px 3px;border-radius:9px;
+  border:1px solid #dfe4ec;background:#f8fafc;color:#6b7688;
+  font-family:inherit;font-size:11px;font-weight:700;cursor:pointer}
+.qs-tri button.on{background:#1565c0;border-color:#1565c0;color:#fff}
+html[data-theme="dark"] .qs-tri button{background:#22304a;color:#bcccdf;
+  border-color:rgba(135,165,200,.3)}
+html[data-theme="dark"] .qs-tri button.on{background:#2f6db5;border-color:#2f6db5;color:#fff}
+.qs-acts{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:14px}
+.qs-acts button{appearance:none;border:1px solid #dfe4ec;background:#f8fafc;
+  color:#456f8c;border-radius:11px;padding:10px 4px;font-size:11.5px;
+  font-weight:700;font-family:inherit;cursor:pointer}
+.qs-acts button:active{transform:scale(.97)}
+html[data-theme="dark"] .qs-acts button{background:#22304a;color:#cfe0f6;
+  border-color:rgba(135,165,200,.3)}
+.qs-note{font-size:10.5px;line-height:1.7;color:#93a4b4;margin-top:11px}
+html[data-theme="dark"] .qs-note{color:#9fb2c8}
+/* 设置面板铺开时底部简介让位，避免两层文字叠着 */
+#app.qset-open .intro,#app.qset-open #uiQuickMenu{opacity:0!important;
+  pointer-events:none!important}
+@media (max-width:420px){
+  #qHud{top:calc(184px + env(safe-area-inset-top));
+    width:calc(100vw - 32px)}
+  #qHud .qh-row{gap:5px;padding:5px 6px 5px 9px}
+  #qhCnt{font-size:10px}
+  #qHud button{padding:5px 8px;font-size:10px}
+  #qSettings{padding:12px}
+  .qs-panel{max-height:90vh;padding:14px 13px 12px}
+}
+
+/* ---- 本局题数 10 / 20 / 全部 ---- */
+.qs-len{display:flex;gap:5px;margin:2px 0 6px}
+.qs-len button{flex:1;min-width:0;padding:7px 3px;border-radius:9px;
+  border:1px solid #dfe4ec;background:#f8fafc;color:#6b7688;
+  font-family:inherit;font-size:11.5px;font-weight:700;cursor:pointer}
+.qs-len button.on{background:#1565c0;border-color:#1565c0;color:#fff;
+  box-shadow:0 2px 8px rgba(21,101,192,.25)}
+html[data-theme="dark"] .qs-len button{background:#22304a;
+  border-color:rgba(135,165,200,.28);color:#bcccdf}
+html[data-theme="dark"] .qs-len button.on{background:#2f6db5;
+  border-color:#2f6db5;color:#fff}
+
+/* QUIZ_CSS_END */
+</style>
+<!-- INTRO_FAVICON_START -->
+<link rel="icon" href="data:,">
+<!-- INTRO_FAVICON_END -->
+<!-- SKIN_LAYER_V1_START -->
+<style id="mqSkinLayer">
+/* ===== 四套主题皮肤 · 变量层（与游戏逻辑解耦） ===== */
+html[data-skin]{--sk-ease:cubic-bezier(.22,.7,.25,1)}
+html[data-skin="1"][data-theme="light"]{--sk-bg:#ffffff;--sk-bgimg:none;--sk-fg:#171b21;--sk-fg2:#5c6674;--sk-fg3:#98a2b0;
+ --sk-line:#e3e8ee;--sk-card:#ffffff;--sk-accent:#171b21;--sk-accent2:#d9542b;--sk-on:#ffffff;
+ --sk-r:2px;--sk-shadow:none;--sk-edge:0 0 0 1px var(--sk-line);--sk-numw:300;--sk-ls:-.045em;--sk-hover:translateY(-1px)}
+html[data-skin="1"][data-theme="dark"]{--sk-bg:#12161c;--sk-bgimg:none;--sk-fg:#f0f3f7;--sk-fg2:#9ca8b8;--sk-fg3:#6b7686;
+ --sk-line:#2a323d;--sk-card:#12161c;--sk-accent:#f0f3f7;--sk-accent2:#ff8b60;--sk-on:#12161c;
+ --sk-r:2px;--sk-shadow:none;--sk-edge:0 0 0 1px var(--sk-line);--sk-numw:300;--sk-ls:-.045em;--sk-hover:translateY(-1px)}
+html[data-skin="2"][data-theme="light"]{--sk-bg:#f6f2e9;--sk-bgimg:repeating-linear-gradient(135deg,transparent 0 7px,rgba(28,26,23,.028) 7px 8px);
+ --sk-fg:#1c1a17;--sk-fg2:#5e594f;--sk-fg3:#9a9387;--sk-line:#1c1a17;--sk-card:#fbf8f1;
+ --sk-accent:#e0602c;--sk-accent2:#1c1a17;--sk-on:#fffaf2;--sk-r:0px;
+ --sk-shadow:5px 5px 0 rgba(28,26,23,.92);--sk-edge:0 0 0 2px var(--sk-line);--sk-numw:800;--sk-ls:-.075em;--sk-hover:translate(-2px,-2px)}
+html[data-skin="2"][data-theme="dark"]{--sk-bg:#1b1915;--sk-bgimg:none;--sk-fg:#f5efe3;--sk-fg2:#b3aa98;--sk-fg3:#7d7466;
+ --sk-line:#f5efe3;--sk-card:#242019;--sk-accent:#ff8a4c;--sk-accent2:#f5efe3;--sk-on:#1b1915;--sk-r:0px;
+ --sk-shadow:5px 5px 0 rgba(255,138,76,.55);--sk-edge:0 0 0 2px var(--sk-line);--sk-numw:800;--sk-ls:-.075em;--sk-hover:translate(-2px,-2px)}
+html[data-skin="3"][data-theme="light"]{--sk-bg:#eef3fb;--sk-bgimg:radial-gradient(900px 500px at 85% -10%,rgba(154,124,255,.12),transparent 70%);
+ --sk-fg:#101a2c;--sk-fg2:#4e5f7d;--sk-fg3:#8290a8;--sk-line:#d3dcec;--sk-card:#ffffff;
+ --sk-accent:#0b8f86;--sk-accent2:#6c4bd6;--sk-on:#ffffff;--sk-r:0px;
+ --sk-shadow:0 0 0 1px rgba(11,143,134,.2),0 10px 30px rgba(16,26,44,.07);
+ --sk-edge:0 0 0 1px var(--sk-line);--sk-numw:700;--sk-ls:-.02em;--sk-hover:translateY(-2px)}
+html[data-skin="3"][data-theme="dark"]{--sk-bg:#050810;--sk-bgimg:repeating-linear-gradient(0deg,rgba(92,255,232,.03) 0 1px,transparent 1px 4px),radial-gradient(800px 500px at 85% -10%,rgba(183,155,255,.28),transparent 70%);
+ --sk-fg:#ffffff;--sk-fg2:#a8b8d8;--sk-fg3:#6d7ea0;--sk-line:#1a2440;--sk-card:rgba(10,17,34,.9);
+ --sk-accent:#5cffe8;--sk-accent2:#b79bff;--sk-on:#06121c;--sk-r:0px;
+ --sk-shadow:0 0 0 1px rgba(92,255,232,.4),0 14px 48px rgba(92,255,232,.16);
+ --sk-edge:0 0 0 1px var(--sk-line);--sk-numw:700;--sk-ls:-.02em;--sk-hover:translateY(-2px)}
+html[data-skin="4"][data-theme="light"]{--sk-bg:#e8eef8;--sk-bgimg:radial-gradient(680px 520px at 12% 8%,rgba(255,176,140,.34),transparent 68%),radial-gradient(760px 620px at 88% 92%,rgba(120,160,255,.36),transparent 70%),linear-gradient(160deg,#eef3fc,#dfe8f7);
+ --sk-fg:#1b2b45;--sk-fg2:#5a6b88;--sk-fg3:#93a2ba;--sk-line:rgba(255,255,255,.72);--sk-card:rgba(255,255,255,.62);
+ --sk-accent:#3568e8;--sk-accent2:#ef7a45;--sk-on:#ffffff;--sk-r:20px;
+ --sk-shadow:0 18px 44px rgba(30,60,120,.14),0 2px 8px rgba(30,60,120,.06);
+ --sk-edge:inset 0 1px 0 rgba(255,255,255,.9),0 0 0 1px rgba(255,255,255,.6),0 0 0 1px rgba(53,104,232,.07);
+ --sk-numw:600;--sk-ls:-.04em;--sk-hover:translateY(-3px)}
+html[data-skin="4"][data-theme="dark"]{--sk-bg:#0d1526;--sk-bgimg:radial-gradient(680px 520px at 12% 8%,rgba(255,140,100,.13),transparent 68%),radial-gradient(760px 620px at 88% 92%,rgba(80,120,255,.20),transparent 70%),linear-gradient(160deg,#111b30,#0a1120);
+ --sk-fg:#eaf1ff;--sk-fg2:#9aabc6;--sk-fg3:#6a7c99;--sk-line:rgba(255,255,255,.10);--sk-card:rgba(24,36,58,.62);
+ --sk-accent:#6f9bff;--sk-accent2:#ff9c6e;--sk-on:#ffffff;--sk-r:20px;
+ --sk-shadow:0 18px 44px rgba(0,0,0,.36);
+ --sk-edge:inset 0 1px 0 rgba(255,255,255,.10),0 0 0 1px rgba(255,255,255,.07),0 0 0 1px rgba(111,155,255,.10);
+ --sk-numw:600;--sk-ls:-.04em;--sk-hover:translateY(-3px)}
+
+/* ===== 壳页面统一换皮（只改颜色/圆角/阴影，不改布局尺寸） ===== */
+html[data-skin] body{background:var(--sk-bg)!important;background-image:var(--sk-bgimg)!important;color:var(--sk-fg)!important}
+html[data-skin] body::before{opacity:0!important}
+/* 单文件全集版：初始页 / 选图层是两个写死浅蓝的 fixed 全屏层，必须一并换皮 */
+html[data-skin] #mqStart,html[data-skin] #mqHome{
+  background-color:var(--sk-bg)!important;background-image:var(--sk-bgimg)!important}
+html[data-skin] .wrap,html[data-skin] .mq-wrap,html[data-skin] .dwrap{color:var(--sk-fg)!important}
+html[data-skin] .brand h1,html[data-skin] .st-brand h1,html[data-skin] .mq-top h1,
+html[data-skin] .top h1,html[data-skin] .box>h2{color:var(--sk-fg)!important;text-shadow:none!important}
+html[data-skin] .brand p,html[data-skin] .st-brand p,html[data-skin] .top p,
+html[data-skin] .nh small,html[data-skin] .mq-h small,html[data-skin] .mq-note,
+html[data-skin] .foot,html[data-skin] .note{color:var(--sk-fg3)!important}
+html[data-skin] .badge,html[data-skin] .stat,html[data-skin] .stat div,html[data-skin] .box,
+html[data-skin] .settingsbar,html[data-skin] .nsearch,html[data-skin] .mq-search,
+html[data-skin] .ncont,html[data-skin] .mq-cont,html[data-skin] .nmore,html[data-skin] .mq-more,
+html[data-skin] .ncard .card,html[data-skin] .card,html[data-skin] .nbig,html[data-skin] .mq-big,
+html[data-skin] .nduo button,html[data-skin] .mq-duo button,html[data-skin] .npills button,
+html[data-skin] .chip,html[data-skin] .nstar,html[data-skin] .mq-star,html[data-skin] .nstars span,
+html[data-skin] .nav a,html[data-skin] .nav button,html[data-skin] .mq-x,html[data-skin] .st-btn,
+html[data-skin] .btn,html[data-skin] .mq-btn,html[data-skin] .pk-item,html[data-skin] .pk-box,
+html[data-skin] .pk-grid .pk-item,html[data-skin] .pk-head{
+ background:var(--sk-card)!important;color:var(--sk-fg)!important;
+ border-color:var(--sk-line)!important;border-radius:var(--sk-r)!important;
+ box-shadow:var(--sk-edge)!important}
+html[data-skin] .stat b,html[data-skin] .stat div b,html[data-skin] .nbig .n,
+html[data-skin] .mq-big .n,html[data-skin] .ncont a,html[data-skin] .mq-cont button,
+html[data-skin] .nduo .ar,html[data-skin] .mq-duo .ar,html[data-skin] .nstars span,
+html[data-skin] .modes button.on,html[data-skin] .npills button.on,
+html[data-skin] .mq-bigs .n{color:var(--sk-accent)!important}
+html[data-skin] .logo,html[data-skin] .st-mark,html[data-skin] .mq-mark,
+html[data-skin] .nduo .ic,html[data-skin] .mq-duo .ic,html[data-skin] .nbig .ic,
+html[data-skin] .mq-big .ic,html[data-skin] .btn .ic,html[data-skin] .st-ic{
+ background:var(--sk-accent)!important;color:var(--sk-on)!important;border-radius:var(--sk-r)!important}
+html[data-skin] .modes button.on,html[data-skin] .npills button.on,
+html[data-skin] .chip.on{background:var(--sk-accent)!important;color:var(--sk-on)!important}
+html[data-skin] .st-bg,html[data-skin] .bg-map{opacity:.30!important}
+html[data-skin] .st-bg path,html[data-skin] .bg-map path{stroke:var(--sk-accent)!important}
+html[data-skin] .veil,html[data-skin] .st-veil{background:transparent!important}
+html[data-skin] .mq-framebox,html[data-skin] .nframebox{
+ background:var(--sk-card)!important;border-color:var(--sk-line)!important;border-radius:var(--sk-r)!important}
+
+/* ===== 初始页 02 版式：1 主按钮 + 3 个同款次按钮（三格网格） ===== */
+.st-menu{width:min(420px,100%)!important;display:flex!important;flex-direction:column!important;gap:10px!important}
+.st-main{display:flex;align-items:center;gap:14px;width:100%;padding:19px 20px;
+ border-radius:var(--sk-r);background:var(--sk-accent);color:var(--sk-on);
+ font-size:17px;font-weight:700;text-align:left;box-shadow:var(--sk-shadow);
+ transition:transform .2s var(--sk-ease);cursor:pointer;font-family:inherit;border:0}
+.st-main svg.sk{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.5;
+ stroke-linecap:round;stroke-linejoin:round}
+.st-main .ar{margin-left:auto;font-size:20px;opacity:.85;transition:transform .2s var(--sk-ease)}
+.st-main:hover{transform:var(--sk-hover)}.st-main:hover .ar{transform:translateX(5px)}
+html[data-skin="3"] .st-main{background:linear-gradient(100deg,var(--sk-accent),var(--sk-accent2));color:#06121c}
+.st-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}
+.st-sub{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;
+ min-height:96px;flex-direction:column;padding:16px 10px;
+ border-radius:var(--sk-r);background:var(--sk-card);box-shadow:var(--sk-edge);
+ font-size:13px;font-weight:600;text-align:center;color:var(--sk-fg);
+ transition:transform .2s var(--sk-ease),color .2s;cursor:pointer;font-family:inherit;border:0}
+.st-sub svg.sk{width:20px;height:20px;fill:none;stroke:var(--sk-accent);stroke-width:1.5;
+ stroke-linecap:round;stroke-linejoin:round}
+.st-sub:hover{transform:var(--sk-hover);color:var(--sk-accent)}
+.st-brand h1{letter-spacing:var(--sk-ls)!important;font-weight:var(--sk-numw)!important}
+.st-num{font-size:clamp(40px,10vw,64px);font-weight:var(--sk-numw);letter-spacing:var(--sk-ls);
+ line-height:1;color:var(--sk-fg)}
+.st-num em{font-style:normal;color:var(--sk-accent)}
+.st-cap{font-size:11px;letter-spacing:.14em;color:var(--sk-fg3);margin-top:8px}
+html[data-skin="3"] .st-num,html[data-skin="3"] .st-cap{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+@media (max-width:400px){.st-grid{gap:7px}.st-sub{min-height:86px;font-size:12px;padding:12px 6px}}
+
+/* ===== 选图页 04 版式：一行工具带 + 主按钮 + 两个同款次按钮 ===== */
+.sel-band{display:flex;gap:0;border-top:1px solid var(--sk-line);
+ border-bottom:1px solid var(--sk-line);padding:3px 0;margin-bottom:20px}
+.sel-band .cellbtn{flex:1;display:flex;align-items:center;justify-content:center;gap:7px;
+ padding:14px 4px;background:transparent;border:0;border-right:1px solid var(--sk-line);
+ border-radius:0;box-shadow:none;color:var(--sk-fg2);font-family:inherit;
+ font-size:13px;font-weight:600;cursor:pointer;transition:color .2s}
+.sel-band .cellbtn:last-child{border-right:0}
+.sel-band .cellbtn svg.sk{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.5;
+ stroke-linecap:round;stroke-linejoin:round}
+.sel-band .cellbtn:hover{color:var(--sk-accent)}
+html[data-skin="2"] .sel-band .cellbtn{border-right-width:2px}
+.sel-main{display:flex;align-items:center;gap:14px;width:100%;padding:18px 20px;
+ border:0;border-radius:var(--sk-r);background:var(--sk-accent);color:var(--sk-on);
+ font-size:16px;font-weight:700;text-align:left;box-shadow:var(--sk-shadow);
+ transition:transform .2s var(--sk-ease);cursor:pointer;font-family:inherit}
+.sel-main svg.sk{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.5;
+ stroke-linecap:round;stroke-linejoin:round}
+.sel-main .ar{margin-left:auto;font-size:19px;opacity:.85;transition:transform .2s var(--sk-ease)}
+.sel-main:hover{transform:var(--sk-hover)}.sel-main:hover .ar{transform:translateX(5px)}
+html[data-skin="3"] .sel-main{background:linear-gradient(100deg,var(--sk-accent),var(--sk-accent2));color:#06121c}
+.sel-subs{display:flex;flex-direction:column;gap:9px;margin-top:12px}
+.sel-sub{display:flex;align-items:center;gap:12px;width:100%;padding:15px 16px;
+ border:0;border-radius:var(--sk-r);background:var(--sk-card);box-shadow:var(--sk-edge);
+ font-size:15px;font-weight:600;text-align:left;color:var(--sk-fg);
+ transition:transform .2s var(--sk-ease),color .2s;cursor:pointer;font-family:inherit}
+.sel-sub svg.sk{width:18px;height:18px;fill:none;stroke:var(--sk-fg2);stroke-width:1.5;
+ stroke-linecap:round;stroke-linejoin:round}
+.sel-sub .ar{margin-left:auto;font-size:13px;color:var(--sk-fg3)}
+.sel-sub:hover{transform:var(--sk-hover);color:var(--sk-accent)}
+.sel-h{font-size:clamp(28px,7.5vw,44px);line-height:1.08;letter-spacing:var(--sk-ls);
+ font-weight:var(--sk-numw);margin:0 0 20px;color:var(--sk-fg)}
+.sel-chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+.sel-chip{padding:9px 14px;border:0;border-radius:999px;font-size:11px;font-weight:700;
+ color:var(--sk-fg2);box-shadow:var(--sk-edge);background:var(--sk-card);cursor:pointer;font-family:inherit}
+.sel-chip.on{background:var(--sk-accent);color:var(--sk-on)}
+html[data-skin="2"] .sel-chip{border-radius:0}
+html[data-skin="3"] .sel-chip{border-radius:0}
+html[data-skin="2"] .sel-chip,html[data-skin="2"] .sel-sub{border:2px solid var(--sk-line);box-shadow:none}
+html[data-skin="3"] .sel-h{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+@media (max-width:400px){.sel-band .cellbtn{font-size:11.5px;gap:5px}}
+
+/* ===== 主题浮层（全站共用） ===== */
+#skMask{position:fixed;inset:0;z-index:9000;background:rgba(10,16,28,.42);
+ display:none;align-items:flex-end;justify-content:center}
+#skMask.on{display:flex}
+#skSheet{width:min(460px,100%);background:var(--sk-card);color:var(--sk-fg);
+ box-shadow:var(--sk-edge),var(--sk-shadow);border-radius:var(--sk-r) var(--sk-r) 0 0;
+ padding:22px 20px calc(26px + env(safe-area-inset-bottom))}
+#skSheet h3{margin:0 0 4px;font-size:18px;letter-spacing:var(--sk-ls);font-weight:var(--sk-numw)}
+#skSheet p{margin:0 0 18px;font-size:11px;color:var(--sk-fg3)}
+#skSheet .sk-opt{display:flex;align-items:center;gap:12px;width:100%;padding:13px 14px;
+ margin-bottom:8px;border:0;border-radius:var(--sk-r);box-shadow:var(--sk-edge);
+ background:var(--sk-card);font-size:15px;font-weight:600;text-align:left;
+ color:var(--sk-fg);cursor:pointer;font-family:inherit}
+#skSheet .sk-opt.on{outline:2px solid var(--sk-accent);outline-offset:1px}
+#skSheet .sk-sw{width:34px;height:34px;border-radius:8px;flex:0 0 auto}
+#skSheet .sk-tag{margin-left:auto;font-size:11px;color:var(--sk-fg3)}
+.sw1{background:#fff;border:1px solid #e3e8ee}.sw2{background:#f6f2e9;border:2px solid #1c1a17}
+.sw3{background:linear-gradient(100deg,#35e0d0,#9a7cff)}.sw4{background:linear-gradient(140deg,#ffb08c,#789fff,#fff)}
+svg.sk{display:block;flex:0 0 auto}
+/* DEEP_SKIN_START */
+/* DEEP_SKIN_START */
+/* DEEP_SKIN_START */
+/* ===== 深层覆盖：经典目录 / 统一设置面板的写死蓝 ===== */
+html[data-skin] #menupanel{background:var(--sk-bg)!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+html[data-skin] #menupanel .home-sheet{background:var(--sk-card)!important;
+ border-color:var(--sk-line)!important;border-radius:var(--sk-r)!important;
+ box-shadow:var(--sk-shadow)!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+html[data-skin] #menupanel .home-logo,
+html[data-skin] #menupanel .mitem .hc-badge,
+html[data-skin] #menupanel .mitem.on .hc-badge{
+ background:var(--sk-accent)!important;color:var(--sk-on)!important;
+ border-radius:var(--sk-r)!important;box-shadow:none!important}
+html[data-skin] #menupanel .home-brand h2,
+html[data-skin] #menupanel .mitem .hc-name{color:var(--sk-fg)!important}
+html[data-skin] #menupanel .home-brand p,
+html[data-skin] #menupanel .home-stat span,
+html[data-skin] #menupanel .home-sec-h i,
+html[data-skin] #menupanel .mitem .hc-sub,
+html[data-skin] #menupanel .home-esc{color:var(--sk-fg3)!important}
+html[data-skin] #menupanel .home-stat{background:var(--sk-card)!important;
+ border-color:var(--sk-line)!important;border-radius:var(--sk-r)!important;box-shadow:var(--sk-edge)!important}
+html[data-skin] #menupanel .home-stat b,
+html[data-skin] #menupanel .home-x:hover,
+html[data-skin] #menupanel .home-opt .home-start input{color:var(--sk-accent)!important;accent-color:var(--sk-accent)!important}
+html[data-skin] #menupanel .home-chip,
+html[data-skin] #menupanel .home-x,
+html[data-skin] #menupanel .home-search,
+html[data-skin] #menupanel .mitem{background:var(--sk-card)!important;
+ color:var(--sk-fg)!important;border-color:var(--sk-line)!important;
+ border-radius:var(--sk-r)!important;box-shadow:var(--sk-edge)!important}
+html[data-skin] #menupanel .home-chip{border-radius:999px!important}
+html[data-skin] #menupanel .home-chip.on{background:var(--sk-accent)!important;
+ border-color:var(--sk-accent)!important;color:var(--sk-on)!important}
+html[data-skin] #menupanel .mitem.on{background:var(--sk-card)!important;
+ border-color:var(--sk-accent)!important;box-shadow:0 0 0 2px var(--sk-accent)!important}
+html[data-skin] #menupanel .mitem:hover{border-color:var(--sk-accent)!important}
+html[data-skin] #menupanel .home-sec-h{color:var(--sk-fg2)!important}
+html[data-skin] #menupanel .home-sec-h::after{background:var(--sk-line)!important}
+
+html[data-skin] #qSettings{background:var(--sk-bg)!important}
+html[data-skin] .qs-panel{background:var(--sk-card)!important;color:var(--sk-fg)!important;
+ border-color:var(--sk-line)!important;border-radius:var(--sk-r)!important;
+ box-shadow:var(--sk-shadow)!important}
+html[data-skin] .qs-head b{color:var(--sk-fg)!important}
+html[data-skin] .qs-head button{background:var(--sk-card)!important;color:var(--sk-fg2)!important}
+html[data-skin] .qs-group{color:var(--sk-accent)!important}
+html[data-skin] .qs-row{color:var(--sk-fg)!important;border-bottom-color:var(--sk-line)!important}
+html[data-skin] .qs-row .qs-sw,
+html[data-skin] .qs-tri button,
+html[data-skin] .qs-len button,
+html[data-skin] .qs-acts button{background:var(--sk-card)!important;color:var(--sk-fg2)!important;
+ border-color:var(--sk-line)!important;border-radius:var(--sk-r)!important}
+html[data-skin] .qs-row .qs-sw.on,
+html[data-skin] .qs-tri button.on,
+html[data-skin] .qs-len button.on{background:var(--sk-accent)!important;
+ border-color:var(--sk-accent)!important;color:var(--sk-on)!important}
+html[data-skin] .qs-note{color:var(--sk-fg3)!important}
+
+/* ===== 变量桥接：地图下钻页 / srcdoc 用 --blue 等一整套蓝变量 ===== */
+html[data-skin="1"][data-theme="light"]{--bg:#fff;--bg2:#fff;--ink:#171b21;--sub:#5c6674;--line:#e3e8ee;
+ --blue:#171b21;--blue2:#171b21;--chip:#f0f2f5;--card:#fff;--glass:#fff;
+ --shadow:none;--land:#f2f4f7;--land2:#e8ebef;--stroke:#98a2b0;--hot:#171b21;--hotfill:#c9ced6;
+ --ok:#2e9e4f;--warn:#c47b12}
+html[data-skin="1"][data-theme="dark"]{--bg:#12161c;--bg2:#12161c;--ink:#f0f3f7;--sub:#9ca8b8;--line:#2a323d;
+ --blue:#f0f3f7;--blue2:#f0f3f7;--chip:#222932;--card:#12161c;--glass:#12161c;
+ --shadow:none;--land:#1b212a;--land2:#242c37;--stroke:#6b7686;--hot:#f0f3f7;--hotfill:#3a4552;
+ --ok:#7ee2a3;--warn:#ffd889}
+html[data-skin="2"][data-theme="light"]{--bg:#f6f2e9;--bg2:#fbf8f1;--ink:#1c1a17;--sub:#5e594f;--line:#1c1a17;
+ --blue:#e0602c;--blue2:#e0602c;--chip:#efe7d6;--card:#fbf8f1;--glass:#fbf8f1;
+ --shadow:5px 5px 0 rgba(28,26,23,.92);--land:#efe6d2;--land2:#e6dbc4;--stroke:#8a7b62;
+ --hot:#e0602c;--hotfill:#f0b48e;--ok:#2e7d46;--warn:#a86a10}
+html[data-skin="2"][data-theme="dark"]{--bg:#1b1915;--bg2:#242019;--ink:#f5efe3;--sub:#b3aa98;--line:#f5efe3;
+ --blue:#ff8a4c;--blue2:#ff8a4c;--chip:#332e25;--card:#242019;--glass:#242019;
+ --shadow:5px 5px 0 rgba(255,138,76,.55);--land:#332e24;--land2:#40392d;--stroke:#b3aa98;
+ --hot:#ff8a4c;--hotfill:#7a4a2c;--ok:#7ee2a3;--warn:#ffd889}
+html[data-skin="3"][data-theme="light"]{--bg:#eef3fb;--bg2:#fff;--ink:#101a2c;--sub:#4e5f7d;--line:#d3dcec;
+ --blue:#0b8f86;--blue2:#0b8f86;--chip:#dff4f1;--card:#fff;--glass:#fff;
+ --shadow:0 8px 28px rgba(16,26,44,.07);--land:#e2f1ef;--land2:#cfe9e6;--stroke:#4e8f8a;
+ --hot:#0b8f86;--hotfill:#9adbd4;--ok:#2e9e4f;--warn:#c47b12}
+html[data-skin="3"][data-theme="dark"]{--bg:#050810;--bg2:#0a1122;--ink:#fff;--sub:#a8b8d8;--line:#1a2440;
+ --blue:#5cffe8;--blue2:#5cffe8;--chip:#102b2c;--card:rgba(10,17,34,.9);--glass:rgba(10,17,34,.9);
+ --shadow:0 8px 28px rgba(0,0,0,.45);--land:#0c1f24;--land2:#123039;--stroke:#3d8d88;
+ --hot:#5cffe8;--hotfill:#1c5a55;--ok:#7ee2a3;--warn:#ffd889}
+html[data-skin="4"][data-theme="light"]{--bg:#e8eef8;--bg2:#eef3fc;--ink:#1b2b45;--sub:#5a6b88;--line:rgba(255,255,255,.72);
+ --blue:#3568e8;--blue2:#3568e8;--chip:#dce7ff;--card:rgba(255,255,255,.62);--glass:rgba(255,255,255,.62);
+ --shadow:0 18px 44px rgba(30,60,120,.14);--land:#dce8fb;--land2:#cbddf8;--stroke:#7b9cc6;
+ --hot:#3568e8;--hotfill:#a9ccff;--ok:#2e9e4f;--warn:#c47b12}
+html[data-skin="4"][data-theme="dark"]{--bg:#0d1526;--bg2:#111b30;--ink:#eaf1ff;--sub:#9aabc6;--line:rgba(255,255,255,.10);
+ --blue:#6f9bff;--blue2:#6f9bff;--chip:#1b2b48;--card:rgba(24,36,58,.62);--glass:rgba(24,36,58,.62);
+ --shadow:0 18px 44px rgba(0,0,0,.36);--land:#14243c;--land2:#1c3050;--stroke:#5a779c;
+ --hot:#6f9bff;--hotfill:#2b4a80;--ok:#7ee2a3;--warn:#ffd889}
+/* 写死蓝渐变的零头 */
+html[data-skin] .logo,html[data-skin] .btn.pri,html[data-skin] .merge .chip.on,
+html[data-skin] .playbar .main,html[data-skin] .pb-main{
+ background:var(--sk-accent)!important;border-color:var(--sk-accent)!important;color:var(--sk-on)!important}
+html[data-skin] .merge b,html[data-skin] .crumb button,html[data-skin] .lc,html[data-skin] .num{
+ color:var(--sk-accent)!important}
+/* ===== 地图下钻写死蓝（playbar / logo / 徽标） ===== */
+html[data-skin] .playbar{background:var(--sk-card)!important;border-color:var(--sk-line)!important;
+ border-radius:var(--sk-r)!important;box-shadow:var(--sk-edge)!important;background-image:none!important}
+html[data-skin] .pb-main,html[data-skin] .pb-lead{background:var(--sk-accent)!important;
+ color:var(--sk-on)!important;border-color:var(--sk-accent)!important;border-radius:var(--sk-r)!important;
+ box-shadow:var(--sk-shadow)!important;background-image:none!important}
+html[data-skin] .pb-hint,html[data-skin] .pb-sep{color:var(--sk-fg3)!important}
+html[data-skin] .pb-alt,html[data-skin] .btn,html[data-skin] .srch,html[data-skin] .toolbar,
+html[data-skin] .merge,html[data-skin] .listbox,html[data-skin] .sidelist{
+ background:var(--sk-card)!important;color:var(--sk-fg)!important;
+ border-color:var(--sk-line)!important;border-radius:var(--sk-r)!important;box-shadow:var(--sk-edge)!important}
+html[data-skin] .pb-alt:hover,html[data-skin] .btn:hover{border-color:var(--sk-accent)!important;color:var(--sk-accent)!important}
+html[data-skin] .srch input,html[data-skin] .crumb button{color:var(--sk-fg)!important}
+
+/* ===== GAME_SKIN_START · 游戏页 HUD / ☰ / 题名 / 通关面板 ===== */
+/* 游戏页的 --glass 系列原本写死白玻璃，桥接到皮肤变量（深色块同 specificity，靠更靠后的皮肤层胜出） */
+html[data-skin],html[data-skin][data-theme="dark"]{
+  --glass:var(--sk-card);--glassEdge:var(--sk-line);--hudShadow:var(--sk-shadow);
+  --hudBlur:none}
+html[data-skin="4"],html[data-skin="4"][data-theme="dark"]{--hudBlur:blur(14px) saturate(1.3)}
+/* 题名与题库名 */
+html[data-skin] .quiz .target,html[data-skin] #app .quiz .target{color:var(--sk-accent)!important}
+html[data-skin] #app .step,html[data-skin] .step{color:var(--sk-fg2)!important}
+html[data-skin] #app .hd{background:var(--sk-card)!important;color:var(--sk-fg)!important;
+  border-color:var(--sk-line)!important;border-radius:var(--sk-r)!important;box-shadow:var(--sk-edge)!important}
+html[data-skin] #app .hd h1{color:var(--sk-fg)!important}
+/* ☰ 快捷菜单 */
+html[data-skin] #uiQuickMenu{background:var(--sk-card)!important;color:var(--sk-fg)!important;
+  border-color:var(--sk-line)!important;border-radius:var(--sk-r)!important;box-shadow:var(--sk-shadow)!important}
+html[data-skin] #uiQuickMenu .qm-item{color:var(--sk-fg)!important;
+  border-bottom-color:var(--sk-line)!important;background:transparent!important}
+html[data-skin] #uiQuickMenu .qm-item:hover,html[data-skin] #uiQuickMenu .qm-item:active{
+  background:var(--sk-card)!important;color:var(--sk-accent)!important}
+html[data-skin] #uiQuickMenu .qm-home{color:var(--sk-accent)!important;
+  border-top-color:var(--sk-line)!important}
+html[data-skin] #uiQuickMenu .qm-theme{background:var(--sk-card)!important;
+  border-color:var(--sk-line)!important;border-radius:var(--sk-r)!important;box-shadow:var(--sk-edge)!important}
+html[data-skin] #uiQuickMenu .qm-theme-head{color:var(--sk-fg)!important}
+html[data-skin] #uiQuickMenu .qm-theme-btns button{background:var(--sk-card)!important;
+  color:var(--sk-fg2)!important;border-color:var(--sk-line)!important;border-radius:var(--sk-r)!important}
+html[data-skin] #uiQuickMenu .qm-theme-btns button.on,
+html[data-skin] #uiQuickMenu .qm-theme-btns button:hover{background:var(--sk-accent)!important;
+  border-color:var(--sk-accent)!important;color:var(--sk-on)!important;box-shadow:var(--sk-shadow)!important}
+/* 底部工具条 / 三条杠 */
+html[data-skin] #app .rail{background:var(--sk-card)!important;
+  border-color:var(--sk-line)!important;border-radius:var(--sk-r)!important;box-shadow:var(--sk-shadow)!important}
+html[data-skin] #app .rail .zbtn,html[data-skin] #app .rail .rail-menu{background:var(--sk-card)!important;
+  color:var(--sk-fg)!important;border-color:var(--sk-line)!important;border-radius:var(--sk-r)!important}
+html[data-skin] #app .rail .rail-menu i{background:var(--sk-accent)!important}
+/* HUD 行 / 计数 / 进度 */
+html[data-skin] #qHud .qh-row{background:var(--sk-card)!important;
+  border-color:var(--sk-line)!important;border-radius:var(--sk-r)!important;box-shadow:var(--sk-edge)!important}
+html[data-skin] #qhCnt{color:var(--sk-fg2)!important}
+html[data-skin] #qhFill,html[data-skin] .bar>i{background:var(--sk-accent)!important}
+html[data-skin] #qHud button{background:var(--sk-card)!important;color:var(--sk-fg)!important;
+  border-color:var(--sk-line)!important;border-radius:var(--sk-r)!important}
+html[data-skin] #qNext{background:var(--sk-accent)!important;color:var(--sk-on)!important;
+  border-radius:var(--sk-r)!important;box-shadow:var(--sk-shadow)!important}
+/* 简介 / ⓘ / 战绩小面板 */
+html[data-skin] #app .intro{background:var(--sk-card)!important;color:var(--sk-fg)!important;
+  border-color:var(--sk-line)!important;border-radius:var(--sk-r)!important;box-shadow:var(--sk-shadow)!important}
+html[data-skin] #app .intro b,html[data-skin] #introSetting .ttl{color:var(--sk-accent)!important}
+html[data-skin] #introSetting input{accent-color:var(--sk-accent)!important}
+html[data-skin] #app .tip::before{color:var(--sk-accent)!important}
+html[data-skin] #app .tip.open,html[data-skin] #app .board.open{
+  background:var(--sk-card)!important;border-color:var(--sk-line)!important;
+  border-radius:var(--sk-r)!important;color:var(--sk-fg2)!important}
+html[data-skin] #app .board.open>h2{color:var(--sk-fg)!important}
+html[data-skin] .stat b,html[data-skin] .row.best{color:var(--sk-accent)!important}
+html[data-skin] .row.best{background:var(--sk-card)!important}
+html[data-skin] #uiRestart,html[data-skin] #uiSheetClose{background:var(--sk-card)!important;
+  color:var(--sk-fg)!important;border-color:var(--sk-line)!important;border-radius:var(--sk-r)!important}
+html[data-skin] #uiAllMaps,html[data-skin] #uiAllMaps a{background:var(--sk-card)!important;
+  color:var(--sk-accent)!important;border-color:var(--sk-line)!important;border-radius:var(--sk-r)!important}
+html[data-skin] .modes button.on{background:var(--sk-accent)!important;
+  border-color:var(--sk-accent)!important;color:var(--sk-on)!important}
+/* 通关面板 */
+html[data-skin] #win{background:var(--sk-bg)!important}
+html[data-skin] .wincard{background:var(--sk-card)!important;color:var(--sk-fg)!important;
+  border-color:var(--sk-line)!important;border-radius:var(--sk-r)!important;box-shadow:var(--sk-shadow)!important}
+html[data-skin] .wincard h2{color:var(--sk-fg)!important}
+html[data-skin] .wincard p{color:var(--sk-fg2)!important}
+html[data-skin] .wincard button,html[data-skin] #playagain{background:var(--sk-accent)!important;
+  color:var(--sk-on)!important;border-radius:var(--sk-r)!important;box-shadow:var(--sk-shadow)!important}
+html[data-skin] #winmenu{background:var(--sk-card)!important;color:var(--sk-fg)!important;
+  border:1px solid var(--sk-line)!important;box-shadow:var(--sk-edge)!important;margin-top:9px}
+/* ===== GAME_SKIN_END ===== */
+/* ===== SWEEP_FIX_START · 全站可见元素彻查后补漏 + 恢复收敛段 ===== */
+/* 04 版式收敛（深层重写时曾被误删，这里并入同一幂等段） */
+html[data-skin] .modes{margin:10px 0 6px!important;gap:14px!important}
+html[data-skin] .modes button{padding:6px 2px!important;border:0!important;border-radius:0!important;
+ background:transparent!important;box-shadow:none!important;color:var(--sk-fg3)!important;
+ font-size:12px!important;font-weight:600!important}
+html[data-skin] .modes button.on{background:transparent!important;color:var(--sk-accent)!important;
+ border-bottom:2px solid var(--sk-accent)!important}
+html[data-skin] .stats{margin:10px 0 8px!important;gap:8px!important}
+html[data-skin] .stats .stat{padding:6px 4px!important;border:0!important;
+ border-radius:var(--sk-r)!important;box-shadow:none!important;
+ background:transparent!important;text-align:left!important}
+html[data-skin] .stats .stat b{font-size:20px!important}
+html[data-skin] .stats .stat span{font-size:10px!important}
+html[data-skin] .badge{display:none!important}
+/* 所有 logo 的写死蓝渐变 */
+html[data-skin] .mark,html[data-skin] .mq-logo,html[data-skin] .mq-mark,
+html[data-skin] .logo,html[data-skin] .st-mark,html[data-skin] #menupanel .home-logo,
+html[data-skin] #menupanel .mitem .hc-badge,html[data-skin] #menupanel .mitem.on .hc-badge{
+ background:var(--sk-accent)!important;background-image:none!important;
+ color:var(--sk-on)!important;border-radius:var(--sk-r)!important;box-shadow:var(--sk-shadow)!important}
+/* picker 三级选择器（picker.js 运行时注入的 style 在皮肤层之后，靠 !important 覆盖） */
+html[data-skin] .pk-crumb button.on,html[data-skin] .pk-tabs button.on,
+html[data-skin] .pk-pills button.on{background:var(--sk-accent)!important;
+ border-color:var(--sk-accent)!important;color:var(--sk-on)!important}
+html[data-skin] .pk-crumb button:not(.on):hover{border-color:var(--sk-accent)!important;
+ color:var(--sk-accent)!important}
+html[data-skin] .pk-item.on{background:var(--sk-card)!important;
+ border-color:var(--sk-accent)!important;box-shadow:0 0 0 2px var(--sk-accent)!important}
+html[data-skin] .pk-play,html[data-skin] .pk-play:hover{background:var(--sk-accent)!important;
+ color:var(--sk-on)!important}
+html[data-skin] .pk-stats b,html[data-skin] .pk-item:hover .pk-ar{color:var(--sk-accent)!important}
+/* 全集经典目录 / 选图层残留 */
+html[data-skin] .hc-flag{background:var(--sk-card)!important;color:var(--sk-accent)!important;
+ border-color:var(--sk-line)!important;border-radius:var(--sk-r)!important}
+html[data-skin] .mitem.on,html[data-skin] .achip.on,html[data-skin] .mq-pills button.on,
+html[data-skin] .mq-tabs button.on{background:var(--sk-accent)!important;
+ border-color:var(--sk-accent)!important;color:var(--sk-on)!important}
+html[data-skin] .mitem.on .em,html[data-skin] .mitem.on .cnt,
+html[data-skin] .mitem.on .nm .bisub,html[data-skin] .modes button.on .bisub,
+html[data-skin] .modes button.on em{color:var(--sk-on)!important}
+/* ===== SWEEP_FIX_END ===== */
+/* DEEP_SKIN_END */</style>
+<!-- SKIN_LAYER_V1_END -->
+</head>
+<body>
+<!-- SKIN_LAYER_V1_START --><svg width="0" height="0" style="position:absolute;display:none" aria-hidden="true"><defs>
+<symbol id="sk-map" viewBox="0 0 24 24"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3z"/><path d="M9 3v15M15 6v15"/></symbol>
+<symbol id="sk-play" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></symbol>
+<symbol id="sk-trophy" viewBox="0 0 24 24"><path d="M7 4h10v6a5 5 0 01-10 0z"/><path d="M7 6H4v2a3 3 0 003 3M17 6h3v2a3 3 0 01-3 3M12 15v4M8 21h8"/></symbol>
+<symbol id="sk-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9L17 7M7 17l-2.1 2.1"/></symbol>
+<symbol id="sk-palette" viewBox="0 0 24 24"><path d="M12 3a9 9 0 000 18h1.5a2 2 0 002-2 2 2 0 00-2-2H12a2 2 0 010-4h6a3 3 0 003 3 3 3 0 01-3 3"/><circle cx="7.5" cy="11" r="1"/><circle cx="10" cy="7" r="1"/><circle cx="15" cy="7.5" r="1"/></symbol>
+<symbol id="sk-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M16 16l5 5"/></symbol>
+<symbol id="sk-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></symbol>
+<symbol id="sk-dice" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8" cy="8" r="1"/><circle cx="16" cy="8" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="8" cy="16" r="1"/><circle cx="16" cy="16" r="1"/></symbol>
+<symbol id="sk-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l4 2"/></symbol>
+<symbol id="sk-star" viewBox="0 0 24 24"><path d="M12 3l2.8 5.7 6.2.9-4.5 4.4 1 6.2-5.5-2.9-5.5 2.9 1-6.2L3 9.6l6.2-.9z"/></symbol>
+<symbol id="sk-theme" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 000 18z"/></symbol>
+<symbol id="sk-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+<symbol id="sk-back" viewBox="0 0 24 24"><path d="M19 12H5M11 18l-6-6 6-6"/></symbol>
+</defs></svg><div id="skMask"><div id="skSheet">
+<h3>主题</h3><p>四套皮肤，随时切换</p>
+<button class="sk-opt" data-skin="1"><span class="sk-sw sw1"></span>克制<span class="sk-tag">01</span></button>
+<button class="sk-opt" data-skin="2"><span class="sk-sw sw2"></span>杂志<span class="sk-tag">02</span></button>
+<button class="sk-opt" data-skin="3"><span class="sk-sw sw3"></span>游戏<span class="sk-tag">03</span></button>
+<button class="sk-opt" data-skin="4"><span class="sk-sw sw4"></span>玻璃<span class="sk-tag">04</span></button>
+</div></div><!-- SKIN_LAYER_V1_END -->
+<div id="app">
+  <div class="hd"><h1 id="title">🗺️ 郑州 12 区县 · 找图挑战</h1>
+    <a id="homebtn" class="homebtn" href="index.html" title="返回地图菜单">☰ 菜单</a>
+    <button id="sound" class="snd" aria-label="音效开关">🔊</button></div>
+  <div class="modes">
+    <button data-mode="d410100" class="on">郑州 <em>12 区县</em></button>
+  </div>
+  <div class="step" id="step">第 1 / 12 题</div>
+  <div class="card">
+    <div class="quiz"><span class="lbl">请找出</span><span class="target" id="target">—</span></div>
+    <div class="status" id="status">在地图上点一下你认为的位置</div>
+    <div class="mapwrap">
+      <svg id="map" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet">
+        <g id="hits"></g><g id="lines"></g>
+      </svg>
+    </div>
+    <div class="zoom">
+      <button id="zin" aria-label="放大">＋</button>
+      <button id="zout" aria-label="缩小">－</button>
+      <button id="zreset" aria-label="复位">⟲</button>
+    </div>
+    <div class="bar"><i id="barfill"></i></div>
+    <div class="foot">
+      <span>已找到 <b id="found">0</b>/<span id="total">12</span> · 错误 <b id="err">0</b> 次</span>
+      <button id="restart">重新开始</button>
+    </div>
+  </div>
+  <div class="tip" id="tip"></div>
+<!-- INTRO_DOM_START -->
+  <div class="intro off" id="intro"></div>
+<!-- INTRO_DOM_END -->
+  <div class="board">
+    <h2>通关战绩 <span class="note">自动存本机 · 关掉网页再打开仍在</span></h2>
+    <div class="rec" id="rec-d410100"></div>
+    <div class="boardfoot">正确率 = 答对题数 ÷ 总点击次数（含点错）<br>记录保存在本浏览器，清除浏览器数据会一并清空</div>
+  </div>
+</div>
+<div id="flash"></div>
+<canvas id="fx"></canvas><div id="bingo">BINGO!</div>
+<div id="win"><div class="wincard">
+  <div class="emoji">🎉</div><h2 id="wintitle">全部找完！</h2>
+  <p id="wintime"></p><p id="winscore"></p><p id="winnew"></p>
+  <button id="playagain">再玩一次</button><button id="winmenu" type="button">返回菜单</button>
+</div></div>
+
+<script>
+/* DARK_JS_START */
+/* ===== 深色模式：三态切换 + 设置控件 =====
+   与界面层完全解耦：只写 data-theme / localStorage / 一个 select。 */
+(function(){
+  var K='mapQuizAll.theme.v1';
+  var WORDS={
+    zh:{label:'🌗 显示模式',auto:'跟随系统',light:'浅色',dark:'深色'},
+    ja:{label:'🌗 表示モード',auto:'システムに従う',light:'ライト',dark:'ダーク'},
+    en:{label:'🌗 Theme',auto:'System',light:'Light',dark:'Dark'}
+  };
+  function lang(){
+    try{return (typeof INTRO_LANG!=='undefined'&&WORDS[INTRO_LANG])?INTRO_LANG:'zh';}
+    catch(e){return 'zh';}
+  }
+  function pref(){
+    try{var v=localStorage.getItem(K);
+      return (v==='auto'||v==='light'||v==='dark')?v:'auto';}catch(e){return 'auto';}
+  }
+  function sysDark(){
+    try{return !!(window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches);}
+    catch(e){return false;}
+  }
+  function apply(p){
+    var dark=p==='dark'||(p==='auto'&&sysDark()),el=document.documentElement;
+    el.setAttribute('data-theme',dark?'dark':'light');
+    el.setAttribute('data-theme-pref',p);
+    el.style.colorScheme=dark?'dark':'light';
+    try{
+      var m=document.querySelector('meta[name="theme-color"]');
+      if(!m){m=document.createElement('meta');m.name='theme-color';document.head.appendChild(m);}
+      m.content=dark?'#0b111a':'#f4f6f9';
+    }catch(e){}
+    document.querySelectorAll('#themeSelect').forEach(function(s){s.value=p;});
+  }
+  function setTheme(p){
+    if(['auto','light','dark'].indexOf(p)<0)p='auto';
+    try{localStorage.setItem(K,p);}catch(e){}
+    apply(p);
+  }
+  window.setTheme=setTheme;
+  window.getTheme=pref;
+
+  function build(){
+    var L=lang(),w=WORDS[L];
+    var hosts=[document.getElementById('introSetting'),
+               document.querySelector('.settingsbar')];
+    hosts.forEach(function(host){
+      if(!host||host.querySelector('#themeSelect'))return;
+      var row=document.createElement('label');
+      row.className='theme-row';row.setAttribute('for','themeSelect');
+      var lab=document.createElement('span');
+      lab.className='theme-label';lab.textContent=w.label;
+      var sel=document.createElement('select');
+      sel.id='themeSelect';sel.setAttribute('aria-label',w.label);
+      [['auto',w.auto],['light',w.light],['dark',w.dark]].forEach(function(o){
+        var op=document.createElement('option');op.value=o[0];op.textContent=o[1];
+        sel.appendChild(op);
+      });
+      sel.value=pref();
+      sel.addEventListener('change',function(e){
+        e.stopPropagation();setTheme(sel.value);
+      });
+      sel.addEventListener('click',function(e){e.stopPropagation();});
+      row.appendChild(lab);row.appendChild(sel);
+      host.appendChild(row);
+    });
+    apply(pref());
+  }
+  if(document.readyState==='loading')
+    document.addEventListener('DOMContentLoaded',build,{once:true});
+  else build();
+  /* 跟随系统：系统主题变了立刻生效（只影响 auto） */
+  try{
+    var mq=window.matchMedia('(prefers-color-scheme: dark)');
+    var onSys=function(){if(pref()==='auto')apply('auto');};
+    if(mq.addEventListener)mq.addEventListener('change',onSys);
+    else if(mq.addListener)mq.addListener(onSys);
+  }catch(e){}
+  /* 跨标签页同步 */
+  window.addEventListener('storage',function(e){
+    if(e.key===K)apply(pref());
+  });
+})();
+/* DARK_JS_END */
+
+/* UI_JS_START */
+/* ===== 界面定稿 v3：底部工具条 + ☰ 快捷菜单 =====
+   🔊 / 🌗 显示模式 / ⓘ / 🏆 收进 ☰；☰ 不直接列地图；
+   点「返回菜单页面」才显示全部地图（站点版跳独立菜单页，单品/全集版展开整屏菜单页）。
+   不改动 question() / 判定 / 战绩 / 拼音 / 简介文案逻辑。 */
+(function(){
+  function boot(){
+    var app=document.getElementById('app'); if(!app)return;
+    var q=function(s,r){return (r||document).querySelector(s);};
+    var tp=q('#tip'),bd=q('.board'),sound=q('#sound'),oldHb=q('#homebtn');
+
+    /* 音效节点移出标题栏并隐藏，但保留 id 与原 onclick 监听 */
+    if(sound)app.appendChild(sound);
+
+    function mkMenu(){
+      var s=document.createElement('span');
+      s.className='rail-menu';s.innerHTML='<i></i><i></i><i></i>';
+      return s;
+    }
+
+    /* 重建 ☰：丢掉旧的「直接显示全部地图 / 直接跳转」监听 */
+    var hb;
+    if(oldHb){
+      hb=document.createElement(oldHb.tagName==='A'?'a':'button');
+      hb.id='homebtn';hb.className='homebtn';
+      if(oldHb.tagName==='A')hb.setAttribute('href',oldHb.getAttribute('href')||'index.html');
+      else hb.type='button';
+      hb.appendChild(mkMenu());
+      oldHb.parentNode.replaceChild(hb,oldHb);
+    }else{
+      hb=document.createElement('button');
+      hb.type='button';hb.id='homebtn';hb.className='homebtn';
+      hb.appendChild(mkMenu());
+    }
+    hb.setAttribute('aria-label','打开快捷菜单');
+    hb.setAttribute('title','快捷菜单');
+    var homeHref=hb.getAttribute('href');
+
+    /* ---- 底部横条：☰ ＋ － ⟲ ---- */
+    var rail=document.getElementById('uiRail');
+    if(!rail){
+      rail=document.createElement('div');rail.id='uiRail';rail.className='rail';
+      rail.appendChild(hb);
+      [['#zin','zbtn'],['#zout','zbtn'],['#zreset','zbtn']].forEach(function(d){
+        var e=q(d[0]);if(e){e.classList.add(d[1]);rail.appendChild(e);}
+      });
+      app.appendChild(rail);
+      if(rail.firstChild!==hb)rail.insertBefore(hb,rail.firstChild);
+    }
+
+    /* ---- ☰ 快捷菜单 ---- */
+    var qm=document.getElementById('uiQuickMenu');
+    function closeQuick(){if(qm)qm.classList.remove('on');app.classList.remove('ui-quick-open');}
+    function toggleQuick(){
+      if(!qm)return;
+      var on=!qm.classList.contains('on');
+      qm.classList.toggle('on',on);
+      app.classList.toggle('ui-quick-open',on);
+      if(on){syncSound();syncTheme();}
+    }
+    function mkItem(ico,text,fn,extra){
+      var b=document.createElement('button');
+      b.type='button';b.className='qm-item'+(extra?' '+extra:'');
+      var s=document.createElement('span');s.className='qm-ico';s.textContent=ico;
+      var t=document.createElement('span');t.className='qm-text';t.textContent=text;
+      b.appendChild(s);b.appendChild(t);
+      b.addEventListener('click',function(e){e.preventDefault();e.stopPropagation();fn();});
+      return b;
+    }
+    function syncSound(){
+      if(!qm)return;
+      var el=qm.querySelector('#qmSound .qm-text');if(!el)return;
+      var off=sound&&/🔇|静音/.test(sound.textContent||'');
+      el.textContent=off?'音效：已静音':'音效：开启';
+    }
+    /* 显示模式：从 DARK_JS 暴露的 getTheme() 读状态，高亮当前项 */
+    function syncTheme(){
+      if(!qm)return;
+      var p='auto';
+      try{
+        p=(typeof window.getTheme==='function')?window.getTheme():
+          (localStorage.getItem('mapQuizAll.theme.v1')||'auto');
+      }catch(e){}
+      if(['auto','light','dark'].indexOf(p)<0)p='auto';
+      qm.querySelectorAll('#qmTheme button[data-theme]').forEach(function(b){
+        var on=b.getAttribute('data-theme')===p;
+        b.classList.toggle('on',on);
+        b.setAttribute('aria-pressed',on?'true':'false');
+      });
+    }
+    function openPanel(p){
+      if(!p)return;
+      if(p===tp&&bd&&bd.classList.contains('open'))bd.classList.remove('open');
+      if(p===bd&&tp&&tp.classList.contains('open'))tp.classList.remove('open');
+      p.classList.add('open');sync();
+    }
+    function showAllMaps(){
+      var mp=document.getElementById('menupanel');
+      if(mp){
+        /* 原生菜单页是空 div，内容由全局 openMenuPage()/buildMenu() 生成，
+           只把 hidden 去掉会得到一个空白页，必须调它 */
+        if(typeof openMenuPage==='function'){
+          try{openMenuPage();}catch(e){mp.hidden=false;}
+        }else mp.hidden=false;
+        mp.style.display='';mp.style.visibility='visible';
+        /* 独立单品只有自己这一张卡，给它一个去「全部 43 张地图」的入口；
+           站点版走 href 真菜单页，全集版本来就有 43 张，都不需要 */
+        try{
+          if(mp.querySelectorAll('.mitem').length<2 && !mp.querySelector('#uiAllMaps')){
+            var sh=mp.querySelector('.home-sheet');
+            if(sh){
+              var d=document.createElement('div');d.id='uiAllMaps';
+              d.style.cssText='margin:10px 0 2px;padding:11px 13px;border-radius:12px;'+
+                'background:#eaf3ff;border:1px solid #cfe0f6;font-size:12.5px;'+
+                'line-height:1.7;color:#33445c';
+              d.innerHTML='这是单张地图的独立文件。<br>'+
+                '<a href="'+encodeURIComponent('地图挑战全集.html')+'" '+
+                'style="color:#1565c0;font-weight:700;text-decoration:none">'+
+                '🗺️ 打开全部 377 张地图 →</a>';
+              var g=sh.querySelector('.home-groups');
+              if(g)sh.insertBefore(d,g);else sh.appendChild(d);
+            }
+          }
+        }catch(e){}
+      }else if(homeHref)location.href=homeHref;
+    }
+    if(!qm){
+      qm=document.createElement('div');qm.id='uiQuickMenu';
+      var s1=mkItem('🔊','音效：开启',function(){
+        if(sound)sound.click();syncSound();
+      });s1.id='qmSound';
+      var s2=mkItem('⚙️','统一设置',function(){
+        closeQuick();
+        if(window.__quiz && window.__quiz.openSettings)window.__quiz.openSettings();
+        else openPanel(tp);
+      });
+      /* ---- 显示模式三态：放进 ☰，点一下即切，菜单保持打开 ---- */
+      var TW={
+        zh:{label:'🌗 显示模式',auto:'跟随系统',light:'浅色',dark:'深色'},
+        ja:{label:'🌗 表示モード',auto:'システム',light:'ライト',dark:'ダーク'},
+        en:{label:'🌗 Theme',auto:'System',light:'Light',dark:'Dark'}
+      };
+      var TL=(function(){
+        try{return (typeof INTRO_LANG!=='undefined'&&TW[INTRO_LANG])?INTRO_LANG:'zh';}
+        catch(e){return 'zh';}
+      })(),w=TW[TL];
+      var sT=document.createElement('div');
+      sT.id='qmTheme';sT.className='qm-theme';
+      sT.innerHTML='<div class="qm-theme-head"><span class="qm-ico">🌗</span>'+
+        '<span class="qm-text">'+w.label+'</span></div>'+
+        '<div class="qm-theme-btns">'+['auto','light','dark'].map(function(v){
+          return '<button type="button" data-theme="'+v+'">'+w[v]+'</button>';
+        }).join('')+'</div>';
+      sT.addEventListener('click',function(e){
+        e.preventDefault();e.stopPropagation();
+        var b=e.target.closest&&e.target.closest('button[data-theme]');
+        if(!b)return;
+        var v=b.getAttribute('data-theme');
+        if(typeof window.setTheme==='function')window.setTheme(v);
+        else{
+          try{localStorage.setItem('mapQuizAll.theme.v1',v);}catch(err){}
+          document.documentElement.setAttribute('data-theme',v==='dark'?'dark':'light');
+        }
+        syncTheme();
+      });
+      var s4;
+      if(homeHref){
+        s4=document.createElement('a');s4.className='qm-item qm-home';s4.href=homeHref;
+        s4.innerHTML='<span class="qm-ico">🏠</span><span class="qm-text">返回菜单页面 · 显示全部地图</span>';
+        s4.addEventListener('click',function(e){e.stopPropagation();});
+      }else{
+        s4=mkItem('🏠','返回菜单页面 · 显示全部地图',function(){
+          closeQuick();showAllMaps();
+        },'qm-home');
+      }
+      [s1,sT,s2,s4].forEach(function(x){qm.appendChild(x);});
+      app.appendChild(qm);
+    }
+    /* 跨标签页 / 跟随系统的系统主题变化：高亮跟着更新 */
+    window.addEventListener('storage',function(e){
+      if(e.key==='mapQuizAll.theme.v1')syncTheme();
+    });
+    try{
+      var mqm=window.matchMedia('(prefers-color-scheme: dark)');
+      if(mqm.addEventListener)mqm.addEventListener('change',syncTheme);
+      else if(mqm.addListener)mqm.addListener(syncTheme);
+    }catch(e){}
+    syncTheme();
+
+    /* ☰ 点击只展开快捷菜单 */
+    hb.addEventListener('click',function(e){
+      e.preventDefault();e.stopPropagation();toggleQuick();
+    });
+
+    /* ---- 面板操作条（重开 / 关闭），沿用原生面板 ---- */
+    var sheet=document.getElementById('uiSheet');
+    if(!sheet){
+      sheet=document.createElement('div');sheet.id='uiSheet';
+      var rs=document.createElement('button');
+      rs.id='uiRestart';rs.type='button';rs.textContent='↻ 重新开始';
+      rs.addEventListener('click',function(e){
+        e.stopPropagation();var r=document.getElementById('restart');if(r)r.click();closeAll();
+      });
+      var cl=document.createElement('button');
+      cl.id='uiSheetClose';cl.type='button';cl.textContent='关闭';
+      cl.addEventListener('click',function(e){e.stopPropagation();closeAll();});
+      sheet.appendChild(rs);sheet.appendChild(cl);
+      (tp||app).appendChild(sheet);
+    }
+    function closeAll(){
+      [tp,bd].forEach(function(e){if(e&&e.classList.contains('open'))e.classList.remove('open');});
+      closeQuick();sync();
+    }
+
+    /* ---- 状态同步：面板互斥 / 简介让位 / 操作条挂载 ---- */
+    var lastOpen='';
+    function sync(){
+      var cur=(tp&&tp.classList.contains('open'))?'tip'
+             :(bd&&bd.classList.contains('open'))?'board':'';
+      if(cur===lastOpen)return;
+      lastOpen=cur;
+      if(cur==='tip'&&bd&&bd.classList.contains('open'))bd.classList.remove('open');
+      if(cur==='board'&&tp&&tp.classList.contains('open'))tp.classList.remove('open');
+      var src=cur==='tip'?tp:cur==='board'?bd:null;
+      if(src&&sheet.parentElement!==src)src.appendChild(sheet);
+      app.classList.toggle('ui-sheet-open',!!cur);
+    }
+    if(window.MutationObserver){
+      [tp,bd].forEach(function(e){
+        if(e)new MutationObserver(sync).observe(e,{attributes:true,attributeFilter:['class']});
+      });
+    }
+    sync();
+
+    /* 点外部关闭快捷菜单；Esc 关全部 */
+    document.addEventListener('click',function(e){
+      if(!qm.classList.contains('on'))return;
+      if(qm.contains(e.target)||rail.contains(e.target)||
+         (sound&&e.target===sound))return;   /* sound.click() 别误收快捷菜单 */
+      closeQuick();
+    },true);
+    document.addEventListener('keydown',function(e){
+      if(e.key==='Escape'){closeQuick();closeAll();}
+    },true);
+  }
+  if(document.readyState==='loading')
+    document.addEventListener('DOMContentLoaded',boot,{once:true});
+  else boot();
+})();
+/* UI_JS_END */
+
+
+
+
+/* PY_JS_HEAD_START */
+
+/* ===== 名字上方标拼音：方案 A（逐字对齐 · 带调 · 全小写） ===== */
+const PYDATA = {"d410100":{"中原区":["","中原","区",["zhōng","yuán"]],"二七区":["","二七","区",["èr","qī"]],"管城回族区":["","管城回族","区",["guǎn","chéng","huí","zú"]],"金水区":["","金水","区",["jīn","shuǐ"]],"惠济区":["","惠济","区",["huì","jì"]],"中牟县":["","中牟","县",["zhōng","mù"]],"巩义市":["","巩义","市",["gǒng","yì"]],"荥阳市":["","荥阳","市",["xíng","yáng"]],"新密市":["","新密","市",["xīn","mì"]],"新郑市":["","新郑","市",["xīn","zhèng"]],"登封市":["","登封","市",["dēng","fēng"]],"上街区":["","上街","区",["shàng","jiē"]]}};
+const PY_FOREIGN = {us:1, jp:1, uk:1};
+function pySkip(c){
+  if(!c) return true;
+  if(PY_FOREIGN[mode]) return true;
+  if(c.aux || c.zh) return true;              // 外国图双语题名不标中文拼音
+  return !/[\u4e00-\u9fff]/.test(c.name || '');
+}
+function pyTargetHTML(c, fallback){
+  if(pySkip(c)) return fallback != null ? fallback : pyEsc(c.name || '');
+  const d = (PYDATA[mode] || {})[c.name];
+  if(!d) return fallback != null ? fallback : pyEsc(c.name || '');
+  const pre = d[0], core = d[1], suf = d[2], syl = d[3];
+  let html = pre ? '<span class="pyprefix">' + pyEsc(pre) + '</span>' : '';
+  html += '<span class="pywrap' + (core.length >= 7 ? ' py-long' : '') + '">';
+  for(let i=0;i<core.length;i++){
+    html += '<ruby>' + pyEsc(core.charAt(i)) + '<rt>' + pyEsc(syl[i] || '') + '</rt></ruby>';
+  }
+  html += '</span>' + pyEsc(suf);
+  return html;
+}
+function pyEsc(s){
+  return String(s == null ? '' : s).replace(/[&<>"]/g,
+    c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+}
+/* PY_JS_HEAD_END */
+
+/* INTRO_JS_HEAD_START */
+
+const INTROS = {"d410100":{"中原区":"中原区的郑州二砂文创园与西流湖在区境，得名于中原之地。","二七区":"二七区的二七纪念塔与德化街在区境，得名于 1923 年京汉铁路二七大罢工。","管城回族区":"管城回族区的管城得名于西周管国，商城遗址与城隍庙在区境。","金水区":"金水区的河南博物院与花园路在区境，得名于金水河。","上街区":"上街区的铝城公园与汜水河在区境，得名于 1950 年代上街铝厂。","惠济区":"惠济区的黄河风景名胜区与花园口在区境，得名于惠济桥。","中牟县":"中牟县的官渡之战旧址与绿博园在县境，得名于春秋中牟邑。","巩义市":"巩义市的康百万庄园与宋陵在市域，由巩县改市。","荥阳市":"荥阳市的鸿沟与楚河汉界在市域，得名于战国荥阳邑。","新密市":"新密市的打虎亭汉墓与超化吹歌在市域，由密县改市。","新郑市":"新郑市的新郑为黄帝故里与郑韩故城，拜祖大典与裴李岗遗址在市域。","登封市":"登封市的少林寺与嵩山在市域，塔林与中岳庙、嵩阳书院在县境。"}};
+const INTRO_KEY = 'mapQuizAll.showIntro';
+const INTRO_LANG = 'zh';
+let showIntro = (function(){
+  try{ const v = localStorage.getItem(INTRO_KEY); return v === null ? true : v !== '0'; }
+  catch(e){ return true; }
+})();
+function introTitle(){
+  return INTRO_LANG === 'ja' ? '📖 地域の紹介'
+       : INTRO_LANG === 'en' ? '📖 Place intro' : '📖 地方简介';
+}
+function introFor(name){
+  const d = (typeof INTROS !== 'undefined' && INTROS[mode]) || null;
+  return (d && d[name]) || '';
+}
+function renderIntro(name){
+  const box = $('intro'); if(!box) return;
+  const t = introFor(name || '');
+  if(!showIntro || !t){ box.classList.add('off'); box.textContent = ''; return; }
+  box.classList.remove('off');
+  box.innerHTML = '<b>' + introTitle() + '</b><span></span>';
+  box.querySelector('span').textContent = t;
+}
+function introSettingsHTML(){
+  let n = 0;
+  try{ n = Object.keys(INTROS[mode] || {}).length; }catch(e){}
+  const L = INTRO_LANG;
+  const label = L === 'ja' ? '紹介を表示' : L === 'en' ? 'Show place intro' : '显示地方简介';
+  const hint = n === 0
+    ? (L === 'ja' ? 'この地図の紹介文はまだありません。設定は他の地図に適用されます'
+       : L === 'en' ? 'No intros for this map yet. The setting still applies to other maps'
+       : '本图暂无简介文案，开关对其它地图仍有效')
+    : (L === 'ja' ? '既定でオン · 各地点に三文の紹介を表示（本図 ' + n + ' 件）'
+       : L === 'en' ? 'On by default · a 3-sentence intro per place (' + n + ' on this map)'
+       : '默认开启 · 答题时显示三句地方简介（本图 ' + n + ' 条）');
+  const ttl = L === 'ja' ? '⚙ 設定' : L === 'en' ? '⚙ Settings' : '⚙ 设置';
+  return '<div id="introSetting"><span class="ttl">' + ttl + '</span>'
+       + '<label><input type="checkbox" id="introToggle"'
+       + (showIntro ? ' checked' : '') + '><span>' + label + '</span></label>'
+       + '<span class="hint">' + hint + '</span></div>';
+}
+/* INTRO_JS_HEAD_END */
+
+/* ---------- 几何解码（ECharts 式整数 zigzag 增量，无损） ----------
+   构建期把 6 位小数坐标量化成 1e-6 度整数并作差分编码，这里同步还原成
+   SVG path。点数、精度、几何与未压缩版本逐点一致，只是文件小很多。 */
+const GCA="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+const GIX=(()=>{const m=Object.create(null);for(let i=0;i<64;i++)m[GCA[i]]=i;return m;})();
+function gInt(s,i){let v=0,sh=1,c;do{c=GIX[s[i++]];v+=(c&31)*sh;sh*=32;}while(c>=32);return[v,i];}
+function gUnz(v){return (v&1)?-((v+1)/2):(v/2);}
+function gFmt(v){let s=(v/1e6).toFixed(6).replace(/0+$/,'').replace(/\.$/,'');
+  if(s.charAt(0)==='0')s=s.slice(1);else if(s.slice(0,2)==='-0')s='-'+s.slice(2);
+  return s===''||s==='-'?'0':s;}
+function D(d){
+  if(d.charAt(0)!=='~')return d;
+  const s=d.slice(1);let i=0,out=[],ax=0,ay=0;
+  const rd=()=>{const r=gInt(s,i);i=r[1];return gUnz(r[0]);};
+  while(i<s.length){
+    const nr=gInt(s,i);i=nr[1];const n=nr[0];
+    if(n<2)continue;
+    let x=ax+rd(),y=ay+rd(),px=x,py=y;
+    out.push('M'+gFmt(x)+' '+gFmt(y));
+    const rel=[];
+    for(let k=1;k<n;k++){
+      x=px+rd();y=py+rd();
+      rel.push(gFmt(x-px)+' '+gFmt(y-py));
+      px=x;py=y;
+    }
+    if(rel.length)out.push('l'+rel.join(' '));
+    out.push('Z');ax=px;ay=py;
+  }
+  return out.join('');
+}
+
+
+const MODES = {"d410100":{"cities":[{"name":"中原区","d":"~tJuh0w4Gxo56wC4DlpCtxBj1D0Fr3Dv5CgmB3Q08F31F-PhxCjoH9yCj_Cj5GnmD5hJp1B73Kta_kC6IngCs2C6PusC1oC8xCt-HnIvvBn7CpyB0tBlLilE16B9awhBtvFrjBlqCtrOhRlvI0H5rEozBlL2pC50C5YzSrxHm0Bh0DuH7sIikC3YuwEmYkrJuVs_Bx3BqgC9kFi_CrnDmrDzcg7D_uD88Grf3D_8BrxEjgE1R73DrtCrwBvmJ-E5d57CyGl9E5rEjtB4DzgJ0gB7zE3-DjzGzlDjkCvzJ5vB5hGgR36Ezcr_BnkBl9Cz1D7cjvCmZhyKoqDhGioB7sD-2BvhBA5pF-3B9U8P3wL6zFhjCy4CswBo8ImYvH4gD-yCAAg1IwrC2NtVr8ByvBj-BopD0B8mC8rCk9IgR22C81BikCjBgyCzwDm4G4C4sB9lBsI53DzgB9wBv0DRnlBl0B1ExsFyvBh9B40C4C2Ej1Cx8EtPz7B2SliCt5DptF_FpuCljBjnBj_GunD6D03CjvCuHhnF5iDpjE9N_uDijC_lVvGj8EppGAtVgpH_5PtFja0wH33oB_0ImnB5oI8lCzvCg7Gn_FgO5mG6d96EtV9mFvrC_1Er6CvzC9uG5nDjwCtjD-OzwLuV5yDwvE73GknBt8EuHvpHwUl9D5mChvCyhB7tDyqCl7CouLvsE6mCjGssFm_Bu1DjHo4D3pFmhCrVu6Fi6Cg_I1qC6iDhGisGo8C0yD4C49Mx-BohFoO0oL36BgyF9nCsW3rClLzoFyThqC1R_3FmmBzzI27BvvD-2K19HuHnvBouFkiBusCsxBi2BhSu5Iy7G-yCr8B4nCjhH83E5qBi_CnrC4wM_b6hJ-rB4wGjzEuiK3CwmD21C2kDlB83Bg0CozHshCqXgmEozEmvBk-Cj0BtI6gFi6G2Be_jG11F98FiaxlDi2EhxDqtOwQi_C84Cm4DsDnlBq9CogCogCglCo9GolH6vEpJo6B-7DrEoY3eijFsEzF-iCu6F6I8O2jBo8LgWqJ-pDnzB6TnKgxH6zLgqSwrCkuImY4H41F18DggDgrLkMw2IuiBk5F_oBkyH_nHk2L9uDjzBwUo3DjiF6yH5Qq3GwwB0vCviB84DstCjC4rBouE-cxcwhEuQ4wD0yB0T0nEsjH0RnKo1BmhFwhBzS2oBq7Fu9Kw9H1B2_DgsJg2K4yV7cysBv5C0B3e8jEoY2sEknE8Jk5D-8G-kF92BwiHi_Ll0Byc-_C25GqX40B50C6vBnKq-ExqC4vG3wD2wRkwI-EhamrNx8EiBsIpmH12C9D5CoqHzSA3C2whBvmG9EnmB-1F0gBktB-gGtmB6By6I9_CvFr_Bj5Bd66B1tEwF4sE63TlhOlIqyBk6Cg7DuJtHw2Q_1H_FnhCqtE60CynBv9HmS_Ng9Cm0BmrDj0Ku1B50Co-F5zO5kB3iGh1KnzNzjC4sBtwBn8CtVvmDx_J7hDtbt0JnjGj1H_lB5zIn_BrjNgmB9gD9gC3iD-PryBuwBnX6xO3jG1N_1E-mCh2BggF-gDo6CyhBkkDpgCy6DpkN6wD1sNj-Bh_FtlHz_Dx6J9lCv-D3nCtsC4Dz1ExT3zGl0EsUnY3vC3mIgW_2BmkHn3PxX","tiny":false},{"name":"二七区","d":"~mKyzp04G99wywCxgE0zDtnDmNnqDpxEnK30Dm0BrmE7hD9qC3nCplD7uDrgDs6Cn1DsjE1tC6QxiD74B1-CtVx5EsWp2ElLrgExqCvyD9oHnmFn8CvuF7zFv9EnY1-C7hDj-CroD7kBtrF9EppDkoB5iD46D_nEq_KtjEuhDnlBwsC9c4hHh1E22H3Rw3DyGgwIhNkvExpL6HviBlnBtVnjJoKrzH_arwD_kC7xDrjBjpF3nC76BtjHzXzyD70B3rEqZx8B9qBh2B5mFyFt2C60CttFwrChzCh_Cr0BlmNuEx3Fh8B54EnsF4C96B6nCh4C2RrhE55Bt3DlqDh3Bt-KvxCj5DthCvrCxnC__Cx6G2fpkB4sEiyBy3I8T8lCppB1RjvD4DzwH8clzHw9BvvGhN70B5vG7iF-O_zE55EnoBsJx2G9uD14HrW10DmZ53FpJ1sGkiChckxCp9E4rE3Nm0BvpF73E5pBxqC59FhoB_wBr_Bl4G7B7wC4nCj1E4ennE5CjsGk1BzlEy9B36Or_Bk_C9yCnDolB7qH-kC1iBmL5yEo8ClS6iG74E88DlzBiaj3FovC3C0kDhnGo3PyXg3BlkH4mI_VoY4vCm0ErUyT4zG3D01E4nCusC-lCw-D0_Dy6Ji_FulH2sNk-BqkN5wDqgCx6DxhBjkD9gDn6Ci2B__Eg2E9mC4jG2NoX5xOsyBtwB4iD9P-gD-gCsjN_lB6zIo_Bk1HgmBu0JojG8hDubwmDy_Jo8CuV3sBuwBozN0jC4iGi1K6zO6kB60Cn-Fk0Kt1Bl0BlrDgO_8Cw9HlS50CxnBohCptEg2HgGuHv2Q_6DtJpyBj6CmhOmI3sE53T2tEvFe56Bs_Bk5B-_CwF5Bx6I9gGumBzgBjtBomB91FwmG-E4C1whB0SA6CnqH22C-DrIqmHy8EhBialrNjwI9E4wD1wRyqC3vGoKp-E60C5vBpX30BqyEynB2tH9wBypFs-IrWzB6mFwwJo4DmqCwrF0iB6vGipC8lFhyJozE78DylD9gBisJAe4euwEsU5C-8Gz7BkyF1jDvhB9pBp0Fv9BlN6Ps0Ez7Bi9BmzN45FvGg4C64B2H9N6mDryB8hCglF6_BolBymFj1B7E5CkvChxC2HxuByyB8OiiG3wGonE0gB22EoqD3d64Bi6DwiBrEhNqiE_jF0wEioB8oEqkK-oZquC2nFmmEg1E3sEuEskBw-D60CqJ45BqlChN-qG0yDoDvhB0mLtI6oGnuFS_oB2rEvmDmC1RpsDxhBg9Hv9EjB_oB09B6hGwbpkBq4EixCqT-yI_KiMihGskBuoEk5M8JyTmxd_jRpIlmBshE3nC4kCzyDo3FwGyuDzoI4S1tB8vH1sEgRzFixHl4G-6HqkB-gJitGmnG88DhR8cmzBv9BymBssCu4Ew-BgxIvwB4rEppGuqI7Ow5Fiao9Gv4Ck0DnlE6-B3nIy5ErtCkXt0D5TpXznBzuBl3Hj-CtP3e5qCt-B8f7Bw4E_a8kBjvRqZzlDk9Bv4CuhDj5JynBzSj-Bp8C0B92B6uBroDykFj-F2tCd-zF_2B4rFjwFo9I35BwmBx8K-6Bt5CmCz7Ep9Gh2B_gB9kLo_BnhC2qFp2D4mHjagjEqpDk_E5CosHztBovDv9EwyEhNu3DujBysBijI2-Di1H4uC27BulC0Sm5CxvBipF1sE6zB7hDyyCpJ4-C5rBrDlLp3G1sBvxChtDwFtnD3dviBm5D_jCkXh_FnI5hGxhBzyD1zE50F52N3nCrqCzpF2jCemjDr6CqvB0gBg8C_tDijE","tiny":false},{"name":"管城回族区","d":"~kJ8luk5Gt1k9wCha-8Ct1Go_B4jDugB9gD-6FylGgLknEo4EzE-pKgbiSw0GzHyF2sEwrCqkB2oF6D0yDyiCu8fmtGtwHghVrxBuyTnhFnCtsC-wSlhF65MxuQmNh9dlpBhoB8uR-oNwpK-3BwjKv4Iw5KtnD29N-pBy6SnzBglpBjrY-4FnlElyOjrJ8e2Dq1Jp2Dm0CzkG_mCp3G_aztEuxCylJqqKz3I6vC9-U36ZvU21EnmBu7BlmEqrDzS-mE50CkzBgOilGv0D0pE7B2kErxBupH0gBktRknBmnHxhBuxL6rBmjCgyFwbrjE6uBgNo7E7gDkiBh6GvxCrJ4pDl9Cld54BxjEh2BoOz7Bo0DpyBpDh7DvhD1RnrEvrFxF7kO60C5rE92D7zCihB3C0kF5iD-6B16Bi0Fz3Ck-CzyDkjCxFwyEtnGmSvvHpel0EPjjC2uD59D4NoY7gEtV1_E0Fv0G5Q7tHiNv2C0yD1zBtHrgE_kChtBt9Hq1C74BhB7lC7rE16E0Xz8BkuD_sGyWl4DpkBl0E9ExqCxiDp7FhnB_tDtmDvmDn5KztBv3KuHx_F9bx7G9lC_lCl8IxGhkCrvBn3D73EpXtnEnzEzzC5d7lD_2B5jB5mC0tD7zC6kBxvBzjD78DxL7pEwrBr7C7Z5P9nEviEkgGxgB5eyFr8E7zCvyCj1Bo0B-OqzG-pBq1C5wD7U73Bi9BwvBq1C3-DA_1BiiCwUy3C7zCmqEu-Bs9EesyFnzBsxEn9CyhBzkDxtDj5DxsBrkBkjC8Bk6Fj1B2Y1-G11EzyDngE1oF2djxCzlGh-ISx4Cx3CnzBv0G59D5pBpyE6jBhan9G8Ov5FqpGtqIwwB3rEv-B_wIrsCt4Ew9BxmB7clzB78DiRhtGlnGpkB9gJm4G96H0FhxH2sE_Q2tB7vH0oI3SvGxuD0yDn3F4nC3kCmmBrhEgkRqIxTlxdj5M7JrkBtoEhMhhG9yIgLhxCpTqkBp4E5hGvbgpBz9Bw9EkByhB_8H2RqsDwmDlCgpB1rEouFRuI5oGwhBzmLzyDnDiN9qG35BplC50CpJrkBv-D4sEtElmE_0EpuC1nFpkK9oZhoB7oEgkFzwEiNpiEviBsE54Bh6DnqD4dzgB12E4wGnnE7OhiGyuBxyBixC1H6CjvCk1B8EnlBxmF_kF5_BsyB7hC-N5mD54B1HwG_3CkjC5evU17D21FnDtwBslGknBgcq7F59Ey3Iq6BwvH2jB2EovCq7IoUwhHq6BnKg8FsWsJkM96Fm0B6IiNp9DytNgLd31CguDrJ3DzyBu5FrK1D6iE_2BqD4QuvE-gD-J7B_uE-yCoCe60Bg7GgX0FwhCi6DoI5CowC54Bi0Cm0B-PqJo9J_2B1BppDs7LzoImN7B4tFgbkSogLtVoKksKyzDvbd_5J26K_KyGqxDwhKoZ0E2kD3rERjMggFr_EiBrjB8qBmvFqkBqJm2D8pKpE2Er0Fi5PlN5PzuC8lF3jGAx1Ji1N_vT2sQn_K-2K1jL6mIp6F67kB7rH87GxiBswW6oEiwX1zFykYqqP3QgoC-xOw2Fo8IiX-7Gi7JwvKqxH40FrD","tiny":false},{"name":"金水区","d":"~hIyt254Gn819wClzN35F07Bh9B5Pr0Ew9BmN-pBq0F2jDwhB07BjyF6C98GtwErUd3ehsJAxlD-gBnzE88D7lFiyJ5vGhpCvrFziBn4DlqC5mFvwJsW0BxpFr-I1tH-wBpyExnB9_C15Gm0BxcviHh_L9kF-2Bj5D98GjnE7JnY1sE4e7jEw5CzB8cxsB_1K3yV1_D_rJgb_FtwExwI69D3vBusCmpBgyCz4BioEwkE6qE0-FomB6I07Hr-D4nCy4BwvE2sIoY7OtnGlnM4rE7hC65B89ColExuCg3E0sJkiFubk-CxsBr2D_tG92BiiB78DvvHmmBlY7uJ97R4exuKvrC5Ts_Bh6di2BmN4e7vEwmJslB-kCplJ_aiB64BhrHj0KprBwiBt7E1tB_EsxBzzI8qB8E6CjhD2xGztB2jDzgVm9Iv_GujBhjFqtCiG2R7oD-2QioBzS6lMwzMmCsIg4Bs-cjjBoXhjFs_E2HqJguCmiC4NelrGo_WgpCw0GoqBwvBp3J65Ewb6Bx-B0yP_oCrJ5iH6ejHxvB76H45Qp5Ksw0C46I2jSgpTmlN7xM02OkmK4iGm7QstCt3B7B5yGqlBv5G26E_wHg_FhhHuwKhpF0gB51BujBryFoKvmLrIzyH3jDrlb8BhpCo3JsnCgxO6sCo4DgnBmzKgtBg_XovEu4X4xCq7IgnB8yUirD-pB2ylBdysEhkFijB7uD25IvmG-nMjnE4CnzE-zKzkG2-SxlG6-L31C--GvvB08Hy3Cm0B7O-rFwU-mByuHsiDqkB5oEg7G87ByhBi-BggGs2BwG-sC84BmjBhkCoxK_xCpZ_xC2hExhEhyBhxCw6D1_D3Zn3J2sT8By3Ey3F60BkjCgyBr2D-qIiN0nBkiLiiFyG20BxvE6yMkoB0oBgtGg0CwiBkiB6BovF78Ds7B3C2xMjassC_jFqf8BqjN8zC26CqxKuyCxhBg6DiyCokBnmBy1IlL6sIzpC0tBe27DnzB2kQ50CyGx3C0xO7P4nE30FsDvvKpxH97Gh7Jn8IhX9xOv2F4Q_nCxkYpqPhwX2zFrwW5oE77GyiB57kB8rH5mIq6F92K2jL1sQo_Kh1NgwTAy1J7lF4jG6P0uCh5PmN1Es0F7pKqEpJl2DlvFpkBsjB7qBs_EhBkM__E4rESzE1kDvhKnZxGpxD16KgLeg6JxzDwbnKjsKngLuV_ajS8B3tF0oIlNqpDr7Lg3B2BpJn9Jl0B9P64Bh0C6CnwCh6DnIzFvhC_6G_Wd50B9yCnC8BgvE9gD9J3QtvEg3BpD2D5iEt5FsK4D0yB_tDsJe41CxtN_KhNq9Dl0B5IjM-6FrWrJoK_7FvhHp6Bp7InU1EnvCvvH1jBx3Ip6Bp7F69EjnB_buwBrlG11FoDwU27DjjC6e","tiny":false},{"name":"惠济区","d":"~rJ65x24Glz0gxCv9H2Bp7Ft9K0S1oBlhFvhBoKn1BrjHzRzTznE3wDzyBvhEtQ9cyc3rBnuErtCkCwiB74DvwBzvC6Qp3GkiF5yHvUn3D-uDkzBgoHj2LgpBjyHtiBj5FjMv2I__C_qL31F28DlY3HvrCjuI5zL_pSoK_wHozB5TpJ9pDn8L_V7O1jBt6F5I0F9iChjFrEnY4e97DsEqJn6BnlH5vE_kCn9GngCngColBp9Cl4DrDh_C74CptOvQh2EixDhaylD21F-8FdgkGh6G1BuI5gFj-Ck0BnzElvBpX_lEnzHrhC73B_zC1kDmBvmD11CtiK4C3wGkzE5hJ9rB3wMgch_CorC73E6qB3nCkhH9yCs8Bt5Ix7Gh2BiStsCrxBnuFjiBwUnnGtwB7EdlrGr6FhR3R3qFz7BhB0SpgMl3Sz7C1S9jDyhBtjQyG54GgyChoBlL56Er_B_F7BziEqgF4CqXhd6d76H0kD7JiN74CmmEtK6dv5F8zI2HqW5oDtiBnT-Nl4GkxCjjBA9lK5rBp2BzFp1ElvC7ExhB5gC6Cn7EppD5sC-bnmC0gBtxNl0B79Iv9BpU88DvvCxlDmI5QnyCu1DrrHrjB5O9yCw4EhkCi5BvG2nDl0BoqB7vDxRt-BimD59D1HnlB7rBpJl6Ew0D5O6dzxGt-Bt-BkM_3Bq7C93Bt-B55DkwCp8ErIlzDixC-E2fzuBk-CoO7qB1nD2tB7vJlmB39CnzB1MqJ33C59DuVqkB6tCh6DwbwUrtF03CrVsxB39CAx-Eg3BkY7B0qCk1BkYioBxxDgyCwFrIjvB7hDtnBpyBzvCgyC9zClL9jCx3Cqa12C37By8BjlC8uD9sB1-DrzFsI5tF4nCj2C6rE4NyFvhlBi1NkN6vPuuC6lI2TguGoe4vSo8E45Ns0FwhHy9DopJ4pGsjN2hL0pFm5DixF2nD-ijBwnSyqFkiGkrP02OouIk0H0tE3C4rNmgFu1Gi5BogOonCixI5Dy8E4TmhF20B84EuqD4rEkkEqyE0mDk-IskDwhKkdwuTyX0tQyGyyJi_By8HooDkwF2uBmmH0S8pT28C07EokB0kM0uE4wJ42C2-GosFsjN6qNy3FitEg3Km0EmgR0_Ew4LykCw9K6nDuzVsgEu6FkqC2-Gsb02Ri8Dw4LskDmzQizBsoDuV-jX28C7BipC4jDslbsI0yHnKwmLtjBsyFzgB61BtwKipF_-FihH16EgxHplBw5G8B6yGrtCu3B3iGl7Qz2OjmKllN8xM1jS_oTrw0C36I35Qq5KyvB86H5ekHsJ6iHzyPgpC5By-B55EvbvvBq3Jv0GnqBn_W_oCdmrGliC3NpJ_tCr_E1HnXijFr-ckjBrI_3BvzMlC0S5lM92QhoB1R8oDptChGtjBijFl9Iw_G1jD0gV1xG0tB5CkhD7qB7ErxB0zI2tBgFviBu7Ek0KqrB54BirHgbhB9kCqlJvmJrlB3e8vEh2BlNr_Bi6dwrC6T3eyuK8uJ-7RlmBmY88DwvH-2BhiBs2DguGj-CysBjiFtb_2EzsJnlEyuC55B79C3rE8hCunGmnMnY8OvvE1sI3nCx4Bz7Hs-DnmB5I5qEz-FhoEvkE_xC04BtsClpB59D4vBuwEywI_agG","tiny":false},{"name":"中牟县","d":"~2kBkgoo5G7zsnwC9OnzGnlB1c54Nh2Ct-BntBzFvlDhjCrEl0BgwDvrI1rBlhChhChtD3S7OvrDl9FlxBjanoB7O55J2fruF7hDv1C_N7pE5mCnzBrxBzmGg3BznHq7Ck8CurFzsIstCxmFmvCxiKlYtZ2sBnpGhMr_FwqCr2JnKj3ErsC4iB3sBlsBs_B9rI2_Dh3BtIrvHkM70Dk6DnpE4C75C9kC7vDpJz3DgkCh3E0F1iDt-BntB4Qz5JnlEzsCjsGr7H6Cl4D9kCpkC6dtwE7lCz9EnhFnlIvhKv3GpkN51GyhB4_F_oBuqC73Kn-DnlEnOv9Em-DtnG9vDjwCoN3jDrvB7qBj3CvGlqGl9C3SA2oDrkB_EpJ50D5rBnjBn3DuV-bn0D3sB52H0pCxuIpJnzCptChhBpyBpqFouCn0CmvChzHyvBx8B-b_7Di_Cx9Ey4CloBsxEkR0Sw2C1tBgtDomB8-BolE3zD0pFhBqkBtf6d1gJx8HluC2Et2E0pFgF2fltB-7D9EyuB1jEovCxbrW70B1_DlHpkBxyDmYxjG5vDlN_jCi-Ex4C3-CpJ1oDyuBlzByhEzsBmiCvgCliCrwD-_ItV_jFtxE1sE3xJ9gGjlGlqJopB16K9K1Ez-FglFlsHwvBniJzkJh8B9b5e74E0R4Dh2JwmD5jKvvBrjHAxvQmL79GzoO55Bh2Bv3Ch2BmYxhB8gD_-LgQrkBkrXz_MpkBnlE76C_-R5OjwCpZ1tBp_B1sE_fjwF-J_kCkyBjMutErxBggB9pBprEj5DwFplBjoC0F5qDvmD1S9lCl5D5vDyxB_xFvb5rBljCyhBtxLjnBlnHzgBjtRsxBtpH8B1kEw0DzpE_NhlG60CjzB0S9mEmmEprDomBt7BwU11E--U46Z03I5vCxlJpqK0tEtxCq3Ggb0kGgnCq2Dl0C1Dp1JkrJ7eolEmyOkrY94FozB_kpB9pBx6SunD19Nw4Iv5K93BvjK9oNvpKioB7uRi9dmpByuQlNmhF55MusC9wSohFoCsxBtyTuwH_gVt8fltGzyDxiC1oF5DvrCpkBxF1sEv0G0H_ahS0E9pKjnEn4ExlG_K-gD96F3jDtgBu1Gn_Bia98C8P3nEy3CzxO60CxGozB1kQd17D0pCztBmL5sIomBx1IhyCnkByhB_5DpxKtyC7zC16C7BpjNgkFpfkarsC4C1xM88Dr7B5BnvFviBjiB_sG_zCjoBzoByvE5yMxG10BjiLhiFhNznBs2D9qIjjC_xBx3F50B7Bx3Eo3J1sT2_D4ZixCv6DyhEiyBgyC1hEgyCqZikCnxK74BljBvG9sC__Fr2BxhBh-B_6G77BpkB6oExuHriDvU9mB8O9rFx3Cl0BwvBz8H41C9-GylG5-L0kG1-SozE9zKknE3CwmG9nM8uD15IikFhjBexsE9pB1ylB8tMomC06iB8wB8gJqxBgpEulByyMgoBqtOlwCk9OprB83Qp7B06Q3Zq_QrjDw0GhwC6mFx0CixFziEuiHx_F-jXr0WopSv2Q88G59F-6Mr9LkwIjwIqgIv0LmzHxtKg2Nv6OqkQ56Pw9H_jF-jO16H4vVrhH6zO_wDgpEhSwuZ7nCo3P6ZmijC_5C8gM_kC-7Mr8BswK7PujEyM2oI2lCk9FgvC8pQkgIi6PkkHyyM2tGm4PyhJ64H43CwqO64IunMu1GuvNyqI83HstFsoGwpF68V01O-2HwnEgpK44DwqI2rC8hG2H_oEk0X__C8knBvmD8iGtVu6GyTmwPd8pHkwI5OpyEm5cp3DlvB_1BywGvU4CzpCm4HpXiBl0B4xGnYArsCk4I8pB6OrjB2xDqpGttCzgB8rFuiBjBr_BmoPp_BiBrJ4lCl9CwKqJ61FsyB1B3Dk2G1_DnJdupDpkBmjExuH3kBwvB25BvU8zDknB6DmZzlDmrD4N5Qq_EgciBjoBwpHjwF2_BztByyFhxIoO9kCtrBl9Ii1DgOnoE1yD3YjiC4pBg3BhvG36BpJ16BusFh_CrPsIx5CpkE1uB3emlCjsDhS9b03Er6Il_BuwBt1EtrFlkBuVj6CxhBllC6mCh3IxhEo6Bx8BnTlLzvCl0BrVj9FigD7zC5IvnD-2JhsDx9BozB95DxhE_xBwUtlEv4FAzgBrhCgyC1sHtrC7lBvnDywHvmD1oBtnDqzH31C11CvhBiuC_2Ev0D3e4jF3wD-KviE1d3wD32C31CoqFlqDvyB__ClH_6DuiK93B1M7c8gCn8CrPpuC_2MlmBoDouC8uP1oC8vBj1B7-DtnDoDwU73CtrC1Sgbt7EhxCgRroD8iD5mC4pJx4C8kEj1BzMqJ2sPmZk-B88GwFnzBi8E9cg3MwwB4N7qByzC2sHiwDiN7U8uGgvDgb78CunD4T2S3xDr2DpgBwGhjCskE-arI46BkiLijCqkEqmC1f0d2oCoiE2jJy9B50C0vC6rH46B9cy2E6CsjEitD4NlL6sHi6DlC4nC1wDq2GmTskBxiBz7B2uK-pB6DpyBukI2nFsfyhBsiDu5F7O3CijCsnJ4CglFslBtIqxC7gD_FpJkqCmzK-rBj-C8TpJqmCssF7OrjB26LuiE2HxFsmC07B6OxT-sCw9Bua6CurFv9BqOqJ0oGt-BoDj-Fi3F5vGhMtH8gCs_B4I5Qq2CvzJjkCpyBkzB8O_pEn8CtKlZ0_C3iDrPzSvoCtnG_PjsDy4LvGs_Ei2BgLj1B2qIqyBzvDoqD2HhbuzIixCoDnXwkEh_CjB50CvsB9pBs4DppDlgD9Ok2E_aA_oBsqFj-C_Kh_CkzLnlBjkC5rE4N2oCi4GnzB2BjnBokGwrCtgBtxB-7Gl9C1Bj1B8wHpyE1S-lC0nBtI8hD8mCr2CA6pGu-BmHpJmvCg_CwQvqCqgCu0D6Yi2Bi-B7qBk9GskBwF4sB5tFwhB2Bu6CysGpyE9J__CmqIi1H0iH2_D6gJgpEokB0pCnvBwiB3rEssC0MgOxjC97DxbuH5pBskEgbwG1yBjsDrgB4Rr7C7qBpP0gB31D8lFqkBu-B51HmqG4pBqyBnZv9BsrH69DxhBmnBx-C8lC4TxhBwuEgyCuKkjC5rJ8cuE1tBggGw0DqfqJ7fitDkdh2BihGquCubnhC2iBzgB2rEy8ByQuV7wCksD45BhoBinGn4DjiBkapxD3jDnZh2ByqEk6D4iBlnB-sC7gD9KlLgzCm9C1M_Nw8BvmGtgB5PwpF02C8U5PkpC1oCwVhkCs-E16B6D74BowDymD6e2R0zCtwBi2Fn4DxyBx8BqhD1oC86H4ewK4evyDuwBiLlLk1DjrD0pKixC2SliC4qDk5G0tC0T6kBnYo4Fi6DymB7O6qCr2DnpB12CwjLskE2oB9O-2Ct1D7fnzBisGm0BmjI4sBP1E2zCi_CswBvrCiR73Bi-DyuBshD1xGl-BvvHmtHrsFojBnzB3d78DoxEjjCnOrxB0rGwrF0yB7qBywHw4F09BAo_BylD0L_a--FgkCkR9Ng3CknEinB5C03Bu-E6ezFkd35E5e1E4zBggDoDomB8iGmhCmHlL6_B22FozBpJ88EtiH3SrJyxB60FmiB2Rm-B9_C3SlZy4Di2ByhB_xFnepJkyB4nCkM5rB-4Fq7CgxBt0J9aplBqjP5mC1zBjM-nF8zCyBmL_nDquFsUnYk7Gi6DmdqgCqxFlvLzL1Rw_IiajB0gBq2Ny4FyhCxhBguF5rBtwBzS0iC3nClNja6_Ct-EiGAq0B73E7pBr2DpDusCj-M35B3IwUryGviBpI2RlwE54B1GnzButGnhC_azS3_Dp3DkSoKpmE_2BrJzSipExlDv3BgbryGztBrJ3RshFpyBj-D_jC91B1xDmT3jDrUAwrBrsIlC7cwmCm4DiLxF8wC36EApJmgGvvB80BhNyrJg7J3C-tD8wE2_DpTy8EmtBzkDm_MioBhW5dioF6d86Bh6D5Oj1BkrIi2BiB7d-3HnlB0djwFzdrWpzBsW1_E8lCmHkanlGgbnDqXvqK__CtFpkBovC3sBtEnY04E6Q86CzuB1G5rBwtG-pB2S9N4pDvwB9EoKq0CpkByuFs1DojB3CmjDlwCuE6CipFovCtE-b5gGoYPlZgpGk1BuEzFyjFg3EuEtjB0xB1fwuHnlBQrxBknDhbyjFh1E7OzTgiFxuBvF4D7vC_2B3CnKgoEnqDgiF54E7UjMkoCr_E3N-Oo0CAmlJviBQ1ExiFtiBkBA2-Et-E6etH56DvwBiB4D45Dv9B2BA9gDpgCAxFnkE9gDqDA0uFnuF4oB_NwsG7zCApJo7G7cSvH2pF26EkBvGw7B5mC4CtHmkGrkE3C_M4_FpgC6CvHitDtiBjB7P8_E8qByGtwBs7FsxE6Tv9B4lKyFs0R3e2B7Bk9DnpGulBoK81GqtC2B0gBjtCwUm-CkiIloBstC03Bl4GoSsW24D4eRrWugExqFq0BxFp_D_2BuEvGo1Iy8B7ZpJo5D5rEAt-B-kD5ChyGrWiBAiyG5qBjiD3DmjD7qB_wC_NvrExT6_HvUzB1R2pJxhBooDj5DpNvUwrG3jDjMqJ7kFj5DnCrIuvDunDmoBh6Dmc-b-mK4eRwU-rJmmBQsIywEq8ClB8cymDqgCk2BgyFyB4QixG1fk9D4D6oE2oCS5C0iFu5C1B5BixHhbQ8B2tKjnBksCouCqD6CsvD4nC2BAppC26B4CuVy3Gj0EnD6B7pDvzDzL7B-uBroD5HviBwvB5P4oFrkBwlD7qBnC2E34EzuBjB7Bs0Fp2DlN4C7-Bt5C3HzSntG_2EvV9N64En8L9U7BvqC_1H9E5CvV97G5DrxBhrBzFz8E30CrO5Q5jEibt2M7qB2BhkC75C_6DTpJy7Br2GpZgOrkG35E5IwUh8FroD8I7c4uFnmBzBkaljGrxErpBkMv6CssCiLuxB70C9uDjsB5dj2BviB64DngC4CoKrvErkH9vBvmD-0C2fr6GlmBvK4e1uMrkBsen3D9E0El9ChoBjBlLinFwwBhsB6vDiB8BuvBl9CTjMw1DppGltB5rBxrCpJ8kFpgC54B3Q85B97DpZ5C9kDxlDhByT2jFxuHv2Cj-Fldz7BugF3jDmN4D39Bn8C9vBzgB2oFwrFwK5CymBxlGlStjBm4F6vGsUxlGmiB3rEzBsjBnuI50Cs0CskBn5FhoBu6CnzB9Jia_wFnlB5D55BwiK_aP2oCluL3wDonB1f2oF8cisE_NopF-3B9vB41CsUjnBwmHuwBmHlL8_Cl0BtFzuB2yCrjBuqG1f0ByhBp_FxzDo0Gv5Cg2HyvB02BlrGxgBnKu1BwmGuZ1jGAplB-6BhM4iEt1J2X5vD4djjC7pB3eimB5hDlCtH1sBvvK9kBvH7uEp7CjHjZ-0E3erD1SozEyqCoYA4yBx8EndjnBmtIwiB69BwhEgLnhCihC5d8pKggDuE4en9BtVixGoYoCzSkiF0S-0JzgB0hBioE2M8lCwlBd19DknH85B6Q7-D9yCrD6Bp5Dp_EzM4Cre0pF6NgO9uDknB2BolBnoDitJyrBknB85C2nO8uCvU8oDw5C2iBurCq9D6CqpHtjBmnEyqCkCAi2HtVUgOq5FlZsuH27BqI5QsuFr_B9DpJy6DpyE9O1R2hCz3C5S3er5B1R0wGjsD6zBzxGjMtjEglB73E-J0tEgWuHwkBnzET5dqzEvhBupBzF4nHlmE6N35Ere6Pv6Cr_Eva0F3nD1_DpZyGr-B_2KpjB1RmnJvmDjMvGqtD6zFmtBtHszBvhHjhB_b0rF_oBwVmLtkDpkE3nBzF2c5vG7JoYx6G9bPhb2sH3eR4ej2HjwCukCwU74HviBhGvhBszE_b_E4Dl3EmmBtkH5vD7O9OjhDtwEhW5d7tBnzEtasW0rB5rB-5K78DjRqJrpFvvEjR5rBq9HrjE1M6Pt5EnuC8DpJg7D12CxGrIw1B9yFxWl9Cgb35BkmChtG9Z7ck3E8hDuU3Rs5D9b5tCpkEjX_bm3DjiC1Hm0B4iCv0DToYpjE78GpuB2jG37e0gBkB0gBpoH4rB1xBvhEtalL4nBt5L33C7BpZqgFkMpkE1rBsWvrFjsDvPnvCywCr6CzMpJwlC5mCimB73H9uBj1B02G4e8IpuCggPj5DnSlZ4hG9pBlBr_Bm2OvvE6oBjsDlS8BntB3wG5tB4DxlBpkH_1BwU_5FvmGjhBt5C7zFrJ3sHuxB3tLt1DlcuHxgElhFk7Dm0B_qHviBiR_jFhrBrI5tC","tiny":false},{"name":"巩义市","d":"~jZit4v3Gv9ktwCpyE98Gv4Fq5BnmBtnKrjB5oB_kFknCz_D94KzlD3tCpkEinCxyMxrBlrDxWr6Lg2CvzP03B_xFkM7lF_7CjnE7uBh2El5F3iDljChxFwgB9tGwwCrxE40EliC_7C54EwQ9uDm-Ct1DzM9_C8pBrkERhxChxBpkE1HviEggBh6DliCt1DxBt5C9kC_tDtK7gD3yB5vG-_BnvF7_C77G5qG5iG3vG1xDp6EzkG5T5vGxzHpgCnDrxBziQAjzEpgCp1E7B5zCv4Cne9O55C1oFhhBlvCrlDxlGxrMrkE9rDvUvhEpyB5Z7lC14DqXhnCr_BlS1kD10FmLxxB4jD7fozBn4BviBtwBn8CjM16NoDnKs2E27BqI1E46EpkB0yCz7HzyCr_BpgEjwFjX7hD7gEjiFrD5CprE3sBvFd7qDpxHzcuwE11QgbnC-blmHmrGs1CialvE7Oz3CqkBtoF64TyyCwG73Fl0E3X0F1kEkrDluCvG5kDyvB_oF_tJl_D2S9rDvrCnoB_6D3IxTrqJliF_EnK-rCj5DjHxTppB7hJrqBlYh8BptUn0B8PjsI64HtfuwB35B4-D6DguDluBg7DnCi2B2vEmzKxG6vDxhBs7CplDg2B5qDr6Fn0Cu6C35KnvCpO0pCxmByTzjCl9CrOk1Bj4Bk-CghB84B9wBpuF5mFhM96BssC_iDrIngF1xG8OvvE51Dt-BhR3sBtnD50C7vB8BvxCx3Fh5D9yCl1EzlDtQ_M_qBqyE7gDurCtyDm9CpqCqlBr5N6Cn4Gh2Hl-BA9oFpkBz_Ex8H6YzgBzsNpkBn5BmvI5IhNj7EzkJyBdw8C9kC5eiM72Jk1B-lComBthVqyB_8Cw4Fv-D0kDxmBw8T1gEstI1uCumJ_6Fq7FhrF-pEhkDw4LxqF22FtoEmvF_hC-_F9E-oQsxIqkKwlG0gE0lEqpDoyF4iD8wCwrIs0Fi1EgxB-3E6xEm4DsPg3B3d-yLptK0oFpkH84B9oEsxB19G6rBjvD60FxuIm4G1lE6mFjXuiNmY64H9P6vDzlEu1D3rJ8gG3oLnKl5Bz2C5wCp7C9P7pQziH39SnwM7qEvnC_oE7sDtnG73DzxMvFtnDouFnzB3IiMnyE16E1BwH7qB64Hh9BsxElhE_kCne-yClpBqlE5zF8gDpkB8Bz-BtnGj0CpyEv9C2E3eo8IA6B1pCk1B9nD3rB71B93EuxC3nIjgEggD7hD7zFtVkxCr7BogFsJ0tHtVpJ71BstCrnIwiBxXgpBgkDylDjS8lCn1Ckag8Bs6Cn0BozB1wDrxH97Bt5CoCv0Jr8CxuBhjCuVlkC64NqtEu-BzR6vDoqCzFl5BvqCh-BygErZ-lC9oD3RtgBlzH0R_oB7tEijFxoCj-CjzB4QxuCl0Bh1DhxCgWr_BpvB12Ci4Bp7C_FohCjxExhB1_B3rH8EzFg3Bt0GokBv9BjzBxGx1DozEjG97GzpGohC3HwmGqnDm9C8Z6iDvpD9gGl0Bl9C1_CjjCnZuI_uDplBrmC_sD1zB1tE0uClvCljBq7Cj4F9OzdpkEkB9tDumBliC_K_jIvpD5diM7B-jEr_Bm0BnYwlEs7Cq-ExGwhB1sHslBj1EjiBomB73Cj-F_sCp7IhkH31Fx5GxgH4Neg-CwrCoZr_Bo_BqyBw_Djao1B54HurF8B5mDsoD11C7zCnvBwGlkC7pEy-C1kD4TozBlhDlqDAjMpvB0tE_K8cj-BrjEwKhoEj-B50Cm2DjnESqJ17DpyHhM0gB2_Bv4CmkC3Dy4BksD-lB1_D8U7c-lF9yChSsjBquE7zCkwD9yCsElqG_hBhN6jEvvBm6Cs1Dk-Bw9Kk5B2Dyc5qKnNptF9rB0EkzB2_Do1C5dgkDt-ByGvrCp8CpgCgnB92E1uBhN9wB1oFy9B5qE5I74B3vBoqDvyCh_C3vB_2ErsHpkE2dhnKnIlwC30B3e31Cx3FnvB1oCx9BnzE56F74E1G0lDl2C1fh9FtnD9sCgyC9lFrIpnDwhBl5JsWjwLzgBloZyqIhMrIxvHrtCl_vBuHxtBwmJmuI2jMohH6mCgzB45K40JolH4yH64H2gHu5Fi2Dg7G41C2_GA2_DvbmqGh6CovCj-BypI9yKu-Kn9K4wDv1LuVruH6zIpqM0gH3_IixIv7Hk0HnlF2tE3lC-7G9hC-6MxG64Ky4BkrJi4Em5Ds3C4nCimDm0EinI8gJkmOqpD6iEwhEmsD4xDsxB40O6pEu5CuJ64Hr7BixLz7DgoKl9Dm5Gv4FmxlBplbmmNp8JisDtiCioQz5IytTt3IgsV38G4nLwc68Mu9CgpEgtBuwQywDo3M4gC8kR4gC4hShH0gKxyBs1G98BikFtzCkwCnxCi-I_2EwnD5kBsjH_sBopJlyDkwFp3C41IzsD6zInjEq7F5zDmiIzgD8uGh5BmzHkyRqyEm_S4wJ1YyT46Bk-C7mCu-HhS8qBonGswQ_5Cw9BwkDy_bp3C4sBk6FolEs4NewtF1tB4yDiN-yCi2EgkGi_CipGknH09LwvEw1DmmE0wLw4F2nHohFqkFogF--C8d8hDmLg0GjsDsyC7hG-EjiC58CApyD3nCtpDp3DxGjM6nDgpBshG11Cg5CnqDQxhB-2B7copFwrCwrM9O8mC_xF81F5rE0tBvU4vBovCkvG2jGgjColB0-BxpFq2GnzEuuDyuBwyCoqDTw9EjrD88GtiCylD2_BAizKt1DwnBnlBu2BrkB04FlmEupE3iG4iEz3CwlE3rBmkGu-BgmF-NspEknE-aohF16C49JqfqpDkdksDgtCw0D2hEwqFwoH6iD0tB9bq1K17Bs6Fib6hI3sB0vCqgC2_CggDugBy8EvQm0BkiB26Bt0E3nFz9B7BttC84ExQ0pC6hEkiC5nEsoJxiC2-JnoEq7CoqBwiEyuDolH_8B4iJ0pC4iGu5DwrCsJylD09B0yD_PyvEuawmDw6DmvI0vD8uDg0DyzDy3BolKkSo8FkiBoqDrDs1DvsB-gGjdkiFhvDu-BjvCwnD3T26BvnCwmDxLo3G-tDg8DnT6qEt4DmiCh7Ds_EtgB2-DlgDk6D5yEy8B7oEsI_vEggDpmCuiH7mDu-EvL2xDijC84Bo7CsjEwoM-yC-lKyhBwwFk5G-6OqgCsgC8qBi1D9O-3Cn8I8oF_1ByuC-N45GzkDorD7lCi8Fr7Cw4CxuE4vC5mCgiC7P2_CqgC2-B-pEk5B2RoiFg3Bw8B0gEu7BioB2vCl4GqjFhNs4E22C4sE3eigFxzD8oFpgF4xEl0B6rDxlDimL31C-vGnlEkmFlZuxCoKo3KqgCmsF6rE-qGqkE0pE0kD-mC7cgnCvmG2X3iD0sG59D4lDA-rCp3D0iCr6CqtF2DulH22C-mD83EktBwnD0_E9O62D6d8sEk1E6vByT8uBr2D23GlLmmFlmEsiFzyD6ehxC2nI9gDq6Bt-B4lEv9EulBrjBi7GpgC6T74B92Dr_BrPrjEic5rB09BjnBkgG50C6mFjnBulIp3DqqDlhC1BhkF_8Dt5FsU7hD5T73EssFrIqhE_6DkSr6LjpD5mF3C59DxhB7hDg9D11C7I12FghC12C1vE_sD3zBx4CkM9tGk1Et-BioDnzBg4EuwBk9B5dy-ElqG82D6P2uDw9EgjEoY4uD07B6kCqJ8gDh2BizCxF4pEsWsyF_2B88Fp3D3Y59D7gEtrCjoKkiC_8M3CxxBzlGutFxuHgxB1Do0CozBokDvwBwnL0uBwtF4QkwG0gBs6Bt-Bu6JwiBswD_am_D3sEnjBlvFgxBjsD8D1oC3oBl0E5ItwE8pBzoI8Z12F0-D59Ds1DxlJu2C54B-1B5CmqG1sErJliC8pBkZ41Et-BuE08B4vFjxCulB9_F2Hp7FvmCx8H0iDl0EovDh6DsrE_tDykI9N0tD45B0jE5Pq_Cl9Cq6DjjC4tBlhFjM9pE0-DvvHi2B9yFokC55Bw1BngFiiC92HqpC_kFg3Dr6C9fhxC8Zr_Hq8IjwCuf39MzzFppGvrCnzB3-DjsD4tBvvH4HhsDs2DzuBgyFnzB44CzpC6T7zC9f7gG93I55H72FzoFkMp8C6vDhaioEzpCkiE5rB6gF31CyyExpI80C1_Dy9Fh6DuwBr_B7Jr_Ex2CztE5rHzuE5pCz2FrsH31CzRyqC1-Dj5GzG_2E8xFn8ChHhsDnzDl5GwUvqCmuB2oC6uCk5D-xGmZw8DzuBqlGj-C-U31CijH7Bi9CqzBurFhkC-lDroD8vChoE3Ct-Eo5C7qBw7C7yFg3EqJ-0Ch2Bu9I36BihC73HqkE8Pm-EjsD-2E8Bi3FpXghCv9Ew7EyhBmkInK-mH12CwrD_jLhG9oEkM59J0hCvrCnjCvhBp-CrWr7FliF_wC7gJj8B50C-Ur1GknDjxCoD9kC_1C_N_7FjrDr7EpXj3D9pExoGhNl3C69D1uF2E55C93E7_EtiHq1Ix8Bi9C","tiny":false},{"name":"荥阳市","d":"~wa8o553Gz1jlxCg7GvhB7yLnlyB5rEztR8PjNkzZj6F6rHhSssLxjF40LzxD8uDxX40R9sF2jJ1_EsxKziEo3P_1G-5kBrpM40CtV2_JvhEwmJjrCkwC9gHy8Ep3LylDx6Fs_H3vNogLtoRo3GznM4wG_6IolNxjNwpgB12N6yjBv1Og_I58E8uD_sBgxXhqHypRp5Fm9L50D2wJtoCgyL15D07KtnEu9QhqHylG5hCshlB31J6vD3TkrSvzB-pHxG8nlB_lDqkT3wB6gYTysoB9hBiwRrEqh3BqkI8yUk8F4jDkkB87JslGwiHspFokQ0jEh1NjNxFwhlB5rE3N3nCk2CrI6tF2-DszF7uD-sBx8BklC22C47By3CpamL-jC_xC-zCqyB0vC8hDunBsIkvB_xCvFhoByxDj1BjY8BzqC_2BjYAy-ErxB49Cz3CsVvUstFi6DvbpkB5tC69DtVpJ43CozB2MmmB49C1tB8vJ8qB2nDj-CnO1f0uBhxC9EsImzDjwCq8Eu-B65Dp7C-3BjMg4Bu-Bu-B5d0xGv0D6OqJm6EolB8rB69D2Hu-BhmD8vDyRm0BnqBwG1nDikCh5B-yCv4EsjB6Ot1DsrH6QoyCylDlI78DwvCw9BqUm0B89IzgBuxN9bomCqpD6sC5Co7EyhB6gCmvC8E0Fq1E6rBq2BA-lKjxCkjB9Nm4GuiBoTpW6oD7zI1H5dw5FlmEuKhN84CzkD8J5d86HpXidpgF3C8B0iEs_BgGmL66E_xCioBxG64GxhBujQ2S-jDm3S07CzSqgM07BiB4R4qFs6FiRemrGuwB8EvUonGtHovB92K29H17BwvDlmB0zI2Rg4FxTiqCmL0oFrW4rC_xF-nCzoL46BnhFnO39My-BzyD3ChsGn8C5iDiG_-I2qCt6Fh6ClhCsVn4D4pFt1DkHrsFl_B5mCkGnuLwsExqCm7CxhB8tD6mCivCvUm9DtHwpHjnBu8EvvE83GtV6yD9O0wLkwCujD-uG6nDs6CwzCwrCg2EuV-mF5d-6E_N6mG_6Go_F7lC0vClnB6oI43oBg1IkazwHg6PuFuV_oHqpGAwGk8EhjCgmV-NgvD6iDqjEtHinFz3CkvCtnD5DknBk_GquCmjBqtFgGmiCu5D07B1Sy8EuP1Ek1C30C3CxvBi9B2EysFolBm0Bw0DS0gB-wBrI63D3sB-lBl4G3C_xC0wDhkCkB12C71Bj9I_Q7mC7rCnpDzBxvBk-BuVs8BvrC1NA_0I9yCAwH3gDn8IlYx4CrwB5zFijC7P4wL93B-UA6pF92BwhBhoB8sDnqDiGlZiyK8ckvCm9C01Ds_BokB46E0c6hG_QwzJ6vB0lDkkC4-DkzGzgB8zE3D0gJ6rEktBxGm9E6d67CwmJ9EstCswB2R83DsxEkgE4Dg9B78Gsf_6DgvDlrD0ch_CsnDpgC-kFr_By3BjrJtVtwElYhkC4YtH8sIl0Bi0D0SsxH60C6YmL1pC6rEnzBmvIzHurOiRsjBmqCvhBuvF26B-amLhlEqyBztBwvBo7Cu-HoI2oC7xC5PtsCogCr2CglC5I83Kua6hJq1Bk5GomD-yCk_CixCkoH41F9P4Qz8Fw5C_lBzFs3DuxBk1D3DmpCzkDinGnvC4Chak3F78DmzB5iG84En8CmSlL6yE9kC2iBnlB8qH-yCoDs_Bj_Cx9B46Oj1B0lE6CksG3eonE3nCk1E8B8wCs_Bm4GioBgxByqC69F83E6pBl0BwpF3rE4NjxCq9EjiCicqJ2sGlZ63FsW20D-uD24HrJy2G65EooB_xFnCplBhc1jJ-yE_sD2B_6Mw2B92EqqB5vM-9EjnEq1CzyDmkD11I8Zp8CwxCjrDqyFyuBs1I6rExL3R20DggGkwFrW09BrxExiCv9B65BhxCh3B1oCnC_jF6pCr2G5pB_xCm-B9OomErxBo_Cv9B2nBj5G6kCrtCssD6Q29B49GuiEq8CgsJ7vD89GrW40DkM0gH7OsmDhtD27HlrD-8D5hGkXxzGPvrC1pEx8EwrCp_B0pDjoB0mJ7zCkzDp_E0oC35KqI35E7O1jJ40CrxNwwBv9Ey8Br-H6kCjjFkG_jFmoBp7L82Er-E5IlrG71ClhLrUlLzxBozBn1Ek-Cp2E8Bj-C74Bn7Ez7B12HjwClmH17BthDjiI7gE9kCp_Bjaj0E_6DrxD_6GqkChxFk1EjwCq8F__Cm5D_NssDzpC4_E5P6gEiNguFj1Ek5ElmEiHx8EiiExlD7I_2Kv9DxyGh9D_oH56CnhCrwC4R5vCw4CxhC6CnkDz3Cn6Dv0DjpDzkD91BnuIt7Cv9ExhB97D96B_jF_iEp3DxLnlHnkD__F4Sx8E0-DvvBsiGv4C8xEviE-7C54HihCz3FzsC92E1Sj-I4uBztEhhBp2M1zBtnGiiCv9E2zCnpJr2DjjC7wDjsDvxCrsFvxB_xF2M31FpqD_nEqD_b8qC9pEiGzkGurC9jOogE78D1HzpCmuCjjCqO3-D3-Bt-EjMlhFg9C3-DulBn8Fn1C_jC2S31Cu1J3sE2jDn3JgGroDmiBAo6D5rBwyDkaqkC7lC81DogC87D9tG6Oj1Eufl9C9kBtiEkGr6C09C7mCzxBkM_2CksDtyE1kDrZp7FouCh-F2Hh_ChhBuH77Ds6Cz9Dm5DvxBy8BzyC1tB9vB9kF8e16HvQnlBgxBqJ4lF_oB4qEvmDovD9yFgiDtsC_3D50ChhBrjE7xFg3B78FrWryFyF3pEi2BhzCpJ7gDz7B5kCnY3uDv9E_iE5P1uDmqG72D6dx-EtwBj9BozB_3Eu-BhoD-tGj1Ey4CjMgtD4zB22C2vE22F_gC21C8I8hD_8D69DyhB6mF4Cs6LkpDg7DjSsIphE83ErsF8hD6Tu5FrUikFg9DmhC2Bq3DpqDknBtlI60C5mFknBjgG6rBz9BsjEhcs_BsP84B-2DqgC5TsjBh7Gw9EtlBu-B3lE-gDp6BixC1nI0yD5emmEriFmLlmFs2D13GxT7uBj1E5vB5d7sE-O52DvnDz_E73EjtB12C9mD1DtlHs6CptFq3DziCA9rC69D3lD4iDzsGwmG1X8c_mCzkD9mCpkEzpE5rE9qGpgClsFnKn3KmZtxColEjmF41C9vGylDhmLm0B5rDqgF3xEyzD7oF4ehgF12C3sEiNr4E4rK0RurF7fu6Fo0BuHiyBm0E-rBwzDs-E8qEhHkwCt1Bi2EkB4wMtwGolE7D26E_nC65B_hCk0EnT2oI7wMoqGx5IzTr8C9tDn1C_oB9qF_xCtmHviBljB3Dx0D-cv0EviBh_C97D1qDt-Bz1DlvF15Gd14FjajkDvGznF5vD_2Bj-C-tDpyE0c5QppBxpFxoC7PtgF9yCv8B35BqZ31C71B7hDyRt-BzzB-gGnkC0E15B69DxoCq7CtFw9EgyBuwE_2BmiFuEwiBz4G6hDhMd1lD0yJvhBiNvyLwhEpU8PrlF-tD-ErWv0DyTlwHoqDh7Io4D5-EuiHzxE4Q9yCyGlkK7qB15B-N50R2SAqJ_yGqkEr2BpJ37G-kFwQ8qBijB4sE5D1fx1DsxB1djnBr2B-NpqF9yCnqB0SlqClvIliEvmD5Iv9E_iC2EtwEjsD9rB1DniEqgCxiBgbp_MknBnI2RhpJ5mCtE3QgyFpyElmHnuFzH1E3_Bh-I_Q_b7UztHxLlLtiCpkE4e9gD2_Fl0HxLvGt2Ej5D_FnYzhB5CvpGvvBlvB73Kid1fhpCpyE19D-bxwHgoQ8sC8P11CztQ9yC-O_5Gz-blsDnYsuHjjC6Zl4GoZ5C20Bv3Rw3BhNw9BvqInC5C8iD6vD4_B2_G0mHlnBotDn8C9anzBksEpkEqE1oCqhD0Eg6Cz_DqflZ2kCwGqxRk6D87Br_BkoFzS6xGh2BsjDnhCqvB4ew5C03C81B2oC2mD7BkgDpuCwQppDskEomBq5E3DgvH60Cw5Cu1D04BsW6wCl0ButGy3Cq9D6QmwCv9E6rLsjEutG6vDyQ84B4vBg7GkzB8uDh4B27BgtC_kCwuH6C-6E5mCi1D3sEiqDx3C0iBvHgrE-gDohIkjCy9Kw9BsyHr7C2xJ1-DmgDr_EugBliCi7D5qEu4D_7DoTn3G9tDvmDyL16BwnCvnD4Tt-BkvCjiFivD9gGkdr1DwsBnqDsDn8FjiBnlKjSxzDx3B7uD_zDlvIzvDvmDv6DxvEtazyDgQxlDz9BvrCrJ3iGt5D3iJzpCnlHg9BviExuDp7CnqB1-JooEroJyiCjiC6nEzpC5hE74EyQ8ButC4nF09B16Bu0El0BjiBx8EwQ__CtgBpgC1_C4sBzvChb5hI27Br6F-bp1K5iDztBvqFvoHv0D1hEjsD_sCppDjd39JpfnhF26CjnE9a9NrpEt-B_lF4rBlkG03CvlE4iG3iEmmEtpEskBz4FolBt2Bu1DvnBAhzKxlD1_B78GuiCv9EkrDnqDUxuBvyCozEtuDypFp2GnlBz-B1jG_iCnvCjvGwU3vB6rEztBgyF71F-O7mCvrCvrM8cnpFyhB92BoqDP21C_4C_oBrhGkM5nDq3DyG4nCupDAqyDkiC68C8hG9EksDryClL_zG7d7hDngF9-CnhFpkFv4F1nHlmEzwLvvEv1DjnHz9Lh_ChpGh2E_jGhN9yC2tB3yDdvtFnlEr4N3sBj6F","tiny":false},{"name":"新密市","d":"~hbuilw4Gpo9-vCzkJm2ErjE8rF1oFw_Bt0Ml2C7qH_tEvhEx-EplHlS9oEm3BnqDqxDz2I4_GvwB68BqlByuFpXiqDzkGizGnlHtkBn4GprFx3C3xBl9Ix1ClhIrT93B9oBptCh-F7vDxwBvmD68BnzBs4D_xFuOt-B_4Cha1qEnvFp3Ct-B57Eh1H3gH3-Jj1D7gD1vE3nC5iChkCAptLsnF39J_jDp7F6HnmE_zB_M_-DpuF16EvzGrtEgbv-B07E7iFxF3hClrD_4E8czlD6iD17BioEn1JijC77K8hDj1D_Nt0B97G53Cl0BjwCz2CvlBr2DyFrjE_jC74H0G9kFu4DppD0xB30C54BxqFiLv9Ey7BnhCzG5mF78GhoEv_DxgEpyBt6C2rD73BmrF5rB8tBpyEgGnqDrkBnlE32Cj-I9-D7cp3Cd9tFwiBtpC-_FtzDmwCxkH5QlyBpyE32D97GvV1xD1wFjiF7tCxqF53EtwEtvBj-F-ZlhC94D_tDphJ50Cz7CztKp3HrjEpjBpkE3C50C-0BvwBq9CppDqd5qB9jDz3ChW3nCy1DnuF5iCr2DxlBt-Bt0B9bhgF7vDtyLlhCjgMr2DniEh6GsZ9tGtat6F1wEv9Er-CpyBlnC9Nj2JxhBn3En8C95DjaniGh_CzwFh1HjsF55BnyHtV_vM54E9-DnuC_fhkF8YhjClXxTtpHm0BltFlLhmG36B1mE_oEnzEvqCr0FpX7zGwiBvmG0tEniBunDrkCv9B1hDx3I3tE55Ez3DxyGr0ChxFjxEh_CxGhxFgmCzkJk3F9yCnSu5Cx8Ki2Bv1CiNt7EwvBr_H9kCzb5rH-_CvhEiQ1jG2nD9uDxwB7uDvwEroD_7GxvBntB_sG_UzkDotBr6IjR__C3tBvmDhxDzpF_lEwiB7pDzpC_1Cl9C7uBjnNjsCpoGuUpuCpOjwF6e72WliC5vJwFlmEoyBxzGkHtnDqkG5rBwlG0F2yDtxByhDyT0xDroDknEpWgxE5iDukB35E3tF_6DpkD59DgGrxHziI9lC90DxgB1oE93B90B7lFpoBxGjnCovCtqDgyCzjKu5C15Ni2E_xJkM5-DhoEhzJiNjjIuiB91D1oCz8DskBpqHo8CvyFztEr_CviEjyEzSjyBevoJurF_rEv4C9hKhb15FvzDppD3xDn6E3Cl4CuiE_7E4et7C7qBjpG6Ch4E5dv8E3nChyEyF9gEs_B3rG-kF7pD6Ql9BjjCl0D8Br1CgyCrrEzgBh3DrsCplD9yCp5B_oBp_C5Qp2Gj1BtgD8Px9Di2BzoD8OxtFvUz_G9yCnCl0Hs1Cr1G9E1tB2nBppD-E11F_hE_tD_3E1RhpF6ClqG64B91BylJt2C69Dr1D22Fz-D0oI7ZuwE7pBm0E6I2oC4oBksD7DmvF_wB4sEojBgbl_DviBrwDu-Bt6JzgBr6B3QjwGzuBvtFwwBvnLnzBnkD2Dn0CyuH_wB0lGttF4CyxBjiCg9MurCkoK69D8gEq3D4YsjE8xF60CihBusCg4D-yF_hDwmDnvDgpB3qEpJ3lFolB_wB26HwQ-kF7e2tB-vBx8B0yCl5DwxBr6C09DtH87Di_CihBi-F1Hq7FnuC2kDsZjsDuyEjMg3C8mC0xBs6Cz9CuiEjGm9C-kBk1Etf-tG5OngC77D8lC71DjapkC6rBvyDAn6DsoDliBo3J_F4sE1jD41Ct1JgkC1So8Fo1C4-DtlBmhF_8Cu-EkM4-D4-BkjCpO0pCluC88D2H-jOngE0kGtrC-pEhGgc7qCgoEpD41FqqDgyF1MssFwxBksDwxCkjC8wDopJs2Dw9E1zCunGhiCq2M2zB0tEihBk-I3uB-2E2S03F0sC64HhhCwiE97Cw4C7xEwvBriGy8Ez-DggG3SolHokDq3DyLgkFgjE-7D-6Bw9EyhBouIu7C0kD-1Bw0DkpD03Co6D5CokDv4CyhC3R6vCohCswCgpH66CyyGi9Dg3Kw9DylD8Iy8EhiEmmEhHk1Ej5EhN_tF6P5gE0pC3_EgOrsDggDl5DkwCp8FixFj1Eg7GpkCg7DsxDkak0E-kCq_BkiI8gE27BuhDkwCmmH07B22H84Bo7E7Bk-Cj-Cq2EnzBo1EmL0xBmhLsUmrG81Cs-E6Iq7L72EgkFloBkjFjGs-H5kCw9Ex8BsxNvwB2jJ30C45E8O45KpIq_EzoC8zCjzDkoBzmJq_BzpDy8EvrCwrC2pEyzGQ6hGjXmrD98DitD17H8OrmDjMzgHsW30D8vD79Gp8C_rJ39GtiE5Q19BstCrsDk5G5kCw9B1nBsxBn_C-OnmEgyCl-Bs2G6pBgkF5pC2oCoCixCi3Bw9B55BsxEyiCsWz9B__FjwF4R10D5rEyLxuBr1IkrDpyFq8CvxC21I7Z0yDlkDknEp1C6vM99E-2EpqBg7Mv2BgtD1B2jJ9yEqlBicgyFoC9Og0E6vG8iFiN80Bv9BwvG7cmzH3D0wH2RkvD7lCqpBx3I7T3sEhyB1fqkBggDy6GwrCynCk5DuhCu-KwxCmqDi3B65Bu3D1RshE5nCi4C3C-6B64EosFy3Fi8BmmNtEi_Cs0BvrCizC50CutFxFu2Ci2B6mFy8B-qB4rEpZ0yD80BujH0X4nC86BsjBkpFglC8xDgbswDnKszHuVojJwiBmnBypL5HiNjvExG_vI4Rv3Di1E12H-c3hHolBvsCujEthDgoEp_K6iD36DqpDjoBurF-EsoD8kB8hDk-CoY2-C8zFw9Eo8CwuF-oHomFyqCwyDmLsgErWq2EuVy5E84B2-C5QyiDrjE2tCr6Co1D8uDsgD4nCqlD8hD-qCl0BsmEoK40DoqDqxEunDlNygEzzD6rBktCk-FwsCqyE-iG0Ei-FomBizE0Ek0F92BgyCplBwhEpJwqJ7hD4kD73BkpG07Bi8B69D-Pw4CyiD6e7fgN1uEozBhWwiB0oEm0B29CyvBiBxU5gHg3B6Y-Oo5DgpBgxBurF1nBovCm6GsjB6uBomEhGgkIwmCoKqwF8covDl5Dy8B-pBozC69DgmB6nC03CzgB0jFy8BusFx4C4d8hDkMyTq-B_xCic4D-qCm9CqsIs1D66E8hD6oB-kC5T2kD9_CxTnvEygHzB-3BpuB31FtgD6C9vB60CP0gBl-D4nCo5C0gBh9Cy8BwL7B-hH0pCyLkwCp1D0gBkdptCgoHqyBu1B2sB51G4eqD3QusGtjBkyD-cynCy8BnIkiI7hJ2oFj-CqJumEm9C-P8P29B21ChRmwC2tB0kDhcwGnqFmnBrZ64K-fyzD6tByuHyyEqkBs1C6mCnYskBh3DolBsJ8P40F6rBi9E-pB6zBurIo0DgkF4d6rH60E0tKgsDiakiCnhCmpG7gGuKr2DskC2f-sI8lCo5D2EisDunD8OkM70F4sBqN6ditEopG0mBq8C6kEm4DouBqX29Bh6D0gBpXmoB5dyuLgpBu1Cg7DskBpJw2Er_E3yCviB-qE7lF-kB1D8qHpuC8pB_akyDplB6D7qBvrDlmBkiDggDq5D-pBsvE4nC-kBqkExrBomB2c_Ns_C2tBmiBy8EmNqkB2nB5C4oDyvBw7DzuBq5D3CopEr_BquCmLggCouCoY6rBouEgO6vJ2sB2tD69D6SgOg8IzgBozBpkE5oCzuEu_CzgB4iEr6F5iB_jCm3B1EwxJuxB6-FlLmsBh_CoD2D2xBitG1ck1BskB6Pw7Gz2FzGrkBx7ChsGnIpyBzW3nF13E59D_qBn4D4Nv4F-5E50Fg2BiN8jBmmER_oBskG22CqJ-b-uB54BuqD5C8kH5rB6zG4sB4yDgNs5E4xD-uBkiC4oC-3B8uIjMglCpyE-U1xD1c3sBs-B-uDy2Ci6D0mBjaq-B3iD0mBz7BnYlnB3yD7zCpuBjwCy2BhjF-uB1tBi2CsI8-CrjBu_Ct-Eq-Fh6DywCxqCu5Cl5DknBh2BhW3ex2E3ezbvzG9kBrkEQhoBn9Dp2D9kD1kDkhBlYotFkLq5DstC84DmvCqOrV43Dq7C0rEzgBw1EoqD4dq_E5NptC4hDxzD5N9gGn4ClhFjBnzBkcrxBi7D_tD0rCrxEtuDhxFzxB1oC8ev9B27GnhFozB_6DsoGj5GwlEnzBooC8BoiEyqCwqBlL69B9gDoiBl9C_kB7hDuEnuF2xE_tDmiBxlDwvCtiEwlBtjBs-C0uBwvEeqyD6zCylD0uBwqEha64Bx4C3C_awvC4rHupDkMglG4iD2rByhBi7EptCuzEg2B0mComEqTtjBkmCj1HsJtwE7oDpkB9zCx4CwfjwCxlB9yCn3FnqDrzC_xC_kE50CiWnzB43CzyG-Uv4FtvDnzB79C16E9uB9lC5oCz2Fl2I_2EyFppD-0Fz_DxhCpgC02BnKw_Do3DojC4jD8hJ50CkmEAwvB45E2sBohIg_Eg2E0wGhNuzD1oCkM2tB28Bw9EnN0tB-Z_asjC__C3nBppDqD9pBq9BlzEyG_kCpuB5hDTjoB0gC46Bs4E-tDimB_ai6Cv9HygCxF83F78DwqC_kF6SvqC02BxG-5Bp7ClyBnYw9Jk1ExamiCuZ5nC-uCrjH7D0F-9C2jDs-C_a4xB_2HoTxgEuft1D2rCmmBi_E6nC8tCds4DnzBy1ChoE4sBhtDonD5rEsY1nFggC7hGmxD3sBxL1R9jDl4Dk1D7vD7iCr6C6tBhtD7jBl0BoyB5mC3nB9bylB3Q2gFpgFqtBxqCzLzpCg5EpkEqoCjjCilCe4xC2oC01D9bmmDxlDqY3sEw-E3iD4xBzlD4wHjrDo2C8zCqmH0EykC1tBupEnpDg9Fz3Cw-C","tiny":false},{"name":"新郑市","d":"~3gBuilw4Gpo9-vC03Cv-CopD_8F2tBtpEzExkC7zCpmHkrDn2C0lD3wH4iD3xB4sEv-EylDpY-blmD1oCz1Dd3xCkjChlCqkEpoC0pC_4EyqC0LqgFptB4Q1gF-bxlB6mC4nBm0BnyBitD8jBs6C5tB8vD8iCm4Dj1D2R-jD4sByL8hGlxD2nF__B6rErYitDnnDioE3sBozBx1Cer4D5nC7tClmBh_Eu1D1rCygEtfg3HnTgb3xB1jDr-CzF99CsjH8D6nC9uCliCtZj1EyaoYv9Jq7CmyByG95BwqCz2BglF5S88DvqCyF73Fw9HxgCgbh6C9tDhmB36Br4EkoBzgC6hDUglCquBmzExG-pBp9BqpDpDggD4nBgbrjCztB9Zv9EoN1tB18B2oCjMiNtzD_1EzwGnhI_-E35E1sBAvvB60CjmE3jD7hJn3DnjCoKv_DqgCz2B0_DyhCqpD90Fg3ExF02Fm2I-lC6oC26E-uBozB89Cw4FuvD0yG9UozB33C60ChWgyCglEoqDszC-yCo3FkwCylBy4CvfqkB-zCuwE8oDk1HrJujBjmCnmEpT_1BzmCqtCtzExhBh7E3iD1rBjM_kG3rHtpDgbvvCy4C4Cia54BzuBvqE5zCxlDdpyDzuBvvEujBr-CuiEvlBylDvvCguDliBouF1xE8hDtEm9CglB-gDniBmL59BxqCvqB7BniEozBnoCk5GvlEg7DroGohFnzBw9B17G2oC7eixF0xBsxEuuDguDzrCsxBh7DozBjcmhFkB-gGo4CyzD6NqtC3hDp_E6NnqD3d0gBv1Ep7CzrEsV33DlvCpOrtC74DjLp5DmYntF2kDjhBq2D-kDioBo9DskEPwzG-kB4e0b4ey2Ei2BiWm5DjnByqCt5Ci6DxwCu-Ep-FsjBt_CrI7-C2tBh2CijF9uBkwCx2B8zCquBmnB4yD07BoY4iDzmBkap-Bh6DzmB9uDx2C4sBr-B2xD2cqyE9UkM_kC93B7uIjiC3oC3xD9uB_Mr5E3sB3yD6rB5zG6C7kH64BtqD9b9uB12CpJgpBrkGlmEShN7jB60F_1Bw4F95Eo4D3N69DgrB4nF23EqyB0WisGoIskBy7C02F0G5Pv7Gj1BrkBhtG2c1D1xBi_CnDmLlsBtxB5-F2EvxJgkCl3Bs6F6iB0gB3iE0uEt_CqkE6oC0gBnzB_N_7I59D5S1sB1tD_N5vJ5rBnuEnuCnYlL__Bs_BpuC4CnpE0uBp5DxvBv7D6C3oDpkB1nBx8ElN1tBliBgOr_CnmB1cpkEyrB3nC9kB9pBrvE__Cp5DmmBjiD8qBwrDqlB5DgbjyDquC7pB2D7qH8lF9kBwiB9qEs_E4yCqJv2E_6DrkB_oBt1C6dxuLqXloBi6DzgBpX19Bl4DnuBp8C5kEnpGzmB5dhtE3sBpNjM80FtnD7O1EhsD7lCn5D1f9sIs2DrkC8gGtKohClpGhajiCztK_rD5rH50E_jF3dtrIn0D9pB5zB5rBh9E7P30FnlBrJrkBi3D5mCoYpkBr1CxuHxyExzD5tB54K9flnBsZvGoqFzkDiclwC1tB11CiR7P19Bl9C9PpJtmE1oFk-CjiI8hJx8BoI9cxnCujBjyD4QtsG3epD1sB61GpyBt1BqtC_nHzgBjdjwCq1DzpCxL8B9hHx8BvLzgBi9C3nCn5CzgBm-D50CQ5C-vB41FugD93BquBxgH0ByTovE1kD-_C9kC6T7hD5oBr1D56El9CpsI3D9qCgyChcxTp-B7hDjMy4C3dx8BtsF0gBzjF5nCz3C59D_lB9pBnzCm5Dx8B7cnvDnKpwF_jIvmCnmEiGrjB5uBnvCl6GtrF2nB_oB_wB9On5D_2B5YyU6gHxvBhBl0B19CviBzoEnzBiW_M2uE5e8fv4CxiD59D9Pz7Bh8B83BjpG8hD3kDqJvqJqlBvhE-2B_xCzEj0FnmBhzEzEh-FpyE9iGj-FvsC5rBjtCguDhjEzgB_7Cs6CpvBdljD0pF1jC4nCsqC60F62N0yD2zE6hGyhBi_FoIgkCjXwiBl5DunD4ditDvF2sBwxCmLq3G6rBsDqJ3-C8hDxyC2sE5zByvBhpFzSl5C17BtlCh1H3uChjI1-DtjBxsBiNt3Dw9EvyE0tBnvD6CnsHppDj_Eka_iEq2D3mHohC1qF-kLn_Bi2BghB07Eq9Gu5ClCy8K96B45BvmBkwFn9Ig3B3rFe9zFk-F1tCsoDxkF-2B5uBq8CzB0Sk-Bk5JxnBw4CthD0lDj9BkvRpZgb7kB8Bv4Eu-B7f4e6qCk-CuP0uBm3HqX0nBu0D6TstCjX4nIx5EolE5-Bw4Cj0DqyE5jB69D6pBozBw0Gy4Cy3Ci-IRkxC0lG2oF1d0yDogE2-G21Ek1B1Y7Bj6FskBjjCk5DysB0kDytDo9CxhBozBrxEdryFt-Br9E8zClqEvUx3Cg2BhiC4-DAvvBp1C83Bh9B6wD8U9pBp1C9OpzGk1Bn0B8zCwyCxFs8EygB6ewiEjgG6P-nEs7C8Z8pEvrB88DyLyvB0jD8zC5kB6mCztDg3B6jB6d8lDozE0zCqXunEo3D83EikCsvBm8IyG-lCgmC-by7GtHy_F0tBw3KwmDo5KguDumDq7FinByqCyiDm0E-Em4DqkBgtGxW08BjuD26EzX8lC8rE84BiBu9Hp1CglCitBuHsgEzyD2zBhNw2C6Q8tHzFw0GuV2_EnY8gE69D3NkjC1uDm0EQwvHqeunGlSyFvyE0yDjjC03Cj-C26Bh0F6iD96B4CzkF8zChhB6rE-2D8kO50CwrFyF2RorEi7DwhDqyBqD07Bn0Di2BnO64ByjEm9CmdsJ3pDi6GwxC8gDjiB_Mn7EsjE5uB6vDxxB-lCm5DwmD2SzF6qDqlBkoCk5DvF-pBqrEsxB_fkMttEglCjyBkwF9J2sEggB2tBq_BkwCqZg_R6OolE86C0_MqkBskBjrXg_L_PyhB7gDi2BlYi2Bw3C0oO65BlL89GAyvQwvBsjHvmD6jK3Di2J84EzR-b6e0kJi8BvvBoiJ_kFmsH2E0-F26K-KmqJnpB-gGklG2sE4xJgkFuxE9_IuVmiCswDliCwgCxhE0sBxuBmzBqJ2oDy4C4-CgkCh-E6vDmNlYyjGqkByyD2_DmHsW80BnvCybxuB2jE97D-E1fmtBzpF_E1Eu2Ey8HmuC5d2gJpkBufzpFiBnlE4zDnmB7-B2tB_sDzSv2CrxEjRx4CmoBh_Cy9E9bg8DxvBy8BlvCizHnuCo0CqyBqqFqtCihBqJozCzpCyuI4sB62H9bo0Do3DtV6rBojBqJ60DskBgFA1oDm9C4SwGmqG8qBk3C4jDsvBkwCnNunG-vDw9El-DolEoO83Ko-DgpBtqCxhB3_FqkN61GwhKw3GohFolI8lC09E5duwE-kCqkC5Cm4DksGs7HolE0sC3Q05Ju-BotBzF2iD_jCi3EqJ03D-kC8vD3C85Cj6DopEjM80DuIsvH1_Di3Br_B-rI4sBmsBssC3iBoKk3EvqCs2JiMs_F1sBopGmYuZlvCyiKrtCymFtrF0sIp7Cj8C_2B0nHsxB0mG6mCozBgO8pE8hDw1C1fsuF8O65JkaooBm9FmxB8OwrDitD4SmhCihCwrI2rBm0B_vDijCsE0FwlDu-BotB64Ni2ColB2c-OozG_2BspD12F5oBgcvqEuwB1sChtD5T1sBkxHgkC-PxFy1BmhF2sB7cy7DxqFtflLqzBquFooBjM49BtsFta7c-pEnhCw_D_-C4sUtsC3M7conH9lC7D0Fx1Et1DtK7O6oDvnDrJtwBmxFibhgG7djBtVw6FxuBlnChN6nFsoD6jC1Rw6EzpFpTjMi7B6mCyKvGwlC50C-Z3rEtU7dyqGuxE0M1Ek7CjiFxL1f2sF12Cwa7qB2wMozBiQpkB6yEs6CuPzgB63FzyD5Nr_BohKj1E_Ez7Bg-K4jD0bryBiuKk-CwVwUxpFgcoCxTwuFgbQvU6xFolBiBnlBs9FqkBS5BszDv9B9uCzF27D8uDiLzE-pDh2ErPz7BooBwvBkvI9bkmFl9FpU7BkchxFrO5PqxHs1J-UwHhgEmvC4CzFw0D0uHyaxGs0B4nCkGi2B07B7O-9FmmB8DpXivGqkE4XtHwkB2_D4iB_oB0uI9kCg5G_kF3nBv9B8iDt1DtPxgBuzE1fpD1f0kG45B68C3ewjEknB8JhoB41H0yMwtEr_BolJs6I68CzT4lEozKwvCtwB-iExhK17B_-CmlS26B0QjnB0vF8uDigB8B26DzpCk4JtjExQ7OwkC7uDiwB9uD12Bdr4D5hPjGt0D9JrkBm2ChjIyFtwH1wB9gDuhHjrGrE7P06C7gM_ejZrjD1kDg1B0Sm7D3rB4C5rBn2E8Bm8MnlHtkBuVv0BoKv1J5rE8InYqyBz_DnnBhb2_EhxI7TtH7jB1sKnMtVjwD97D3X_6G94ChxC9iCt-BsoB7Pz1C3nC4wEl4D3X0E1mCtiEtenKhmBlrDnMqkBxtG11CtFAnmC_oExGyuBvyGtiHpD-Oz_CxzDnDjaqtC3nF2GtH-5Bt-Bh_DlL4gD35EyB5CyqBvvK0L5mC0_Dt-Ey6CzS9iEr_BujB0F2gDnzBkqF4iDi0D8Pg-ExhBsvJjnEhB4C0hBnuI0VAg-Er1DiGplBo2C6CykDj-FmC7BiwB73HoCqgCo6FjnB8JxlSklBuIqsEjjFsE1Dz-ElrMqsB5B7tBh_ClXnlHAxGjlCzpC9jBv8K6XjMxzEnqD-EzE5rFz3IgGoK88C_nK_pBsIw4Dx8H1B88D0buIqrFqkBmCkMyyF4iDrDyG62C31FwKj5Gi1Bd4mC54Ese8B-8E-2B0GAwzDwwEk5DroGoD1El7DpoMwVzuE0lBvGq6H_6J2beuyE-uDpDtI4kF2S4wD_oEmMwGyqC-7D1H4D4rL5vJ_iD7BmhB_oE1Lt9K8YyFroCr_B2BzSijF__CiGvvB6mCi2B4qFouF_Py4CuuBw4CgzD92Eu2F5rBhBvHimJ_6D3C5CikDngFya5C9tC3nFlBxhBrrGrxEkH1D8sC6hDgpC27B6rDt-ByQg_CguDlqD1BnzBpiD_N36DnlEtJnhCvpC1EphDrsCxFlLzqCxlD8DAp3CxvB7nC7yLyLvwBq8CppDhqCtHynGj1EqDAw3E11CoCxhB05DtwEg-CxzJmmCngIvkB9tGvtD3xDxb7zCx5Bha1pFlvCn7CjjFnD_a-Z5mF3kFpgCjW4e5rD5rBxyFtwBz6C93B8OjwCr9C_2Bg_BzkD1hBzFn7Ct5FmxBpJpgF31CoCsI9yBhsDqI2Dn8BjrDzLq7C72E7lF5iBzuB4xB5Br8DnmB3mCr6F5IhNr7EpgCniClYl3I3nFjbzyD92G5mFz4FlmH1wDp7F73B9gD_4D11F5tBroG2mB3iG73B74Ez6CzyGnkHppD2cxgErtCv9EzM5mC79BlrGwqC7lFv5D_1Hr4BvrIoiCvhEypC_6G5dl9C2sBj-CgjDh2Eu5B1_DqThsD6rDxqC6xDmL82FnzBwUv9E7T1_Dj7B3nC9oCtwEzVpgC3nBvhHiWnhClnB31CkRv9BroCzyDj7BlvC0G7vGzpE11InnBpkB3mDh_ClxBv9ErgI97Gx4EnhCnnC35EhmLyzDjqDzSj_FnqDjvExhEnsC9yCzvEtsCj1Cl4D52G","tiny":false},{"name":"登封市","d":"~xXit4v3Gv9ktwCy8Bh9CuiHp1I-3E8_E1E65C59D2uFiNm3C-pEyoGqXk3DkrDs7EgOg8F-kCg2CkxCnDs1GjnD60C9U8gJk8BmiFgxCsWs7FwhBq-CwrCojC69JzhC-oEjMgkLiG22CvrDoK9mHxhBlkIw9Ev7EqX_gC7Bh3FksD92E7Pl-E83HpkE46BhhCi2Bt9IpJ90C8yF_2E8qBv7Cu-En5CioE4CsoD7vCikC9lDpzBtrF8Bh9C41ChjHk-C9U0uBplGlZv8Dj5D9xG1oC5uCwqCluBm5GvUisDozDo8CiHg3E7xFk5G0GxqC2-D41C0R02FssH0uE6pC0tE6rHs_Ey2Cs_B8Ji6DtwB2_Dx9FypI70C41CxyE6rB5gF0pCjiEiahoEq8C5vD0oFjM65H82F8gG-3I8zC-f0pC5TozB34C0uB_xFisDr2DwvH3HksD3tBozB4-DqpGwrC49M0zFkwCtfs_Hp8IixC7Zs6C-fglF_2D-2HppCogFhiC65Bv1B-yFnkCwvHh2B-pEz-DmhFkMkjC3tBm9Cp6D6Pp_C35BzjE-NztDguDxkIi6DrrEm0EnvDy8HziDq7FwmC-_F1HkxCtlBz8B3vFu-BtEjZ31EmiC7pB2sEsJ2RipFguDg4E21FgiEqpD9E2tB1nBs1G-Em0Hr1C-yCoCwU0_G7OytFh2B0oD7Py9Dk1BugD6Qq2GgpBq_C-yCq5BssCqlD0gBi3D_xCsrE7Bs1CkjCm0D5Qm9B9kF8pDr_B4rGxF-gE4nCiyE6dw8E5Ci4E8qBkpG3eu7CtiEg8E4Cm4C4xDo6EwzDqpDib25Fw4C-hKtrFgsEdwoJ0SkyBwiEkyE0tEs_Cn8CwyFrkBqqH2oC08DtiB-1DhNkjIioEizJjM6-Dh2EgyJt5C25N_xC0jKnvCuqDyGknC8lFqoB-3B-0BygB2oE-lC-0DsxH0iI69D_Fg7DqkD45E4tF6iDtkBqW_wEsoDjnExTzxDuxBxhDzF1yD6rBvlGunDpkGyzGjHmmEnyB6vJvF82WmiCkwF5equCqOqoGtUknNksCm9C8uB0pCg2CviB8pD0pFgmEwmDixDggD4tBs6IkR0kDntBgtGgVyvBotBsoDg8G8uDwwE-uDywB2jG1nDwhEhQ6rH9_C-kC0bvvBs_HhNu7Eh2Bw1Ct5Cy8K-yCoS0kJj3FixF_lCi_CyGixFkxEyyGs0C65E03Dy3I4tEw9B2hDtnDskCztEoiBviBwmGqX8zGwqCs0FgpEozE46B2mEmLimGl0BmtFyTupHijCmXikF7YouCggB64E--DuVgwM65BoyHi1HksFi_C0wFkaoiGo8C-5DyhBo3E-Nk2JqyBmnCw9Es-Cu6F2wE-tGuai6GrZs2DoiEmhCkgM8vDuyL-bigFu-Bu0Bs2DylBnvC8TvhHxgBrWoY1tB0qH54BoiD9O8yF9pBm8B9kI8nD9kF6yF_oBk1EsW43DunD2lG2oC6oB6mC47E8lC2xC6CwkDlvCo2G1jJ-1Nn4D6sD9bu-B8hD-9EzF-5Br6C0_D5d02CgpBw4E9cq2IuIujEunDmqGgpEk1F6d47CnzBmsBn4DoNhoE4rDv4CqYnuI7iC3sHqDv0Dg5CvzG1wB3sH7e5lL_jEr_EpIj1BsZ1f8nDl4DoiBz7HxvB31C2lDgO-9Eu-By5Dy8EgtH8Bu4DtxBupBp2Dt5B31C8I97Gs3E5mC0lD3-D4mD_rYu-B_tDxQ_xFgLnlK_Kr-KpnD92EtUl5D8Y9tJtev9H-9DnyH05F7hD6mDv9B4iNggDkqC5CgpEpkE0wB3sEohD9gD4qElYs9C6PikElmEyqCvvH49InlBiuE5rB2sBv4F9E_tDgvBl9Ir9C5mCgvD5mCqI54E5mE_2E-tD7zCu2FnuC8sDnmBkwD5qE2_D3-DmmCwiBw2HviBy4D_jFgpDt6C68Cka4mCioEuiD0SohC3sEi9F78D0gChoB45FxlD2lCtnD1B7qE9iC_xCwZyFo2CkxCk3InKs9B3-D88Bj-C8yCzpFpdkM6qEpgC00Cv4ClgCpuCyFnuC67C9pB8kH6B2qDptCq3B_6DA93Bk2BnlBwyD3nI09Ep7CprDl5D73Cr1GxqBhtDnsBn3DpjH3nLjhB5hG6iBpuF8mEhjFi_B3rKg5C12C68BjnB6gDx4CylBptFxvBptFoiBr_EmjFh_CwiEhjLjR1oFq3C97GhzE9tG3xB16K_O1xDjrCrxEsO_jCx-Cj6D8YjiC5xCv9Bn6EpgCxpC3jD_rGz2ChkCnzBthF9uD16CrxHwUr6C_e_oE1lDjM7nBomEzlC6qB3wC2Et3EvvBv-B3-D79B9c9iD1sB9Tr7Cy-CvhBwiF9gD42BvzMuuC3-DmwCppDuEngIo7Ch_CuEzpFr4B1sHoYj6G9nEvvB72C7lF73CxqChvClL7xD12C7iDl0B56DnpDrzBppGmkF__Cre5d_3D3sEnkGz7ElwDz7BhkDkM1gDpyB_lHt6Cl2CzkJtE_-Fpdn8C00DtnDi6B_2E6nBp2J8oBv4IykDlhLn3Cz7H-EvmGhqBj-Ck1B3nF6yB7lFjrCp7IlB1_Dta54KpmDlhFjb_oE57EhoHnNl0E-9ChjIsmEnzHstC7lFoxCvqF22B_oKmnB9tDlI12Fx4D1xDnCxgHm6D5QyjD9tG4X9tD3R7hGkb1f93Cn3DsYn4G1qDhjFhGxzDlmB5zI1mB5iD7mEz2F_uClwClkFjwChgC3-G-sFnuFh6Bh_FqXnlEonCpyBsnD_jImxB_tDlC59DzpDn8C9EtiBtjC5wDsZn8CnyB5hG01B31Cpd7zC3lE1oCh1Br_Ei6CpkHnsBhjImgC35E2qEroD4M50FizE50Ch5CtVh0E7qB_yD0F73Cw9EtxF0gB5lF55Bt7HskEnmDi6D9JqpGj7B4wDx-DioErtC0_D9pB08Bz0CjxChkDtwH74BjrG3wE9tGr1H-NzhKtH_7JlZr4C6rBpiDptIu-CrxEmCztHujD1jM-zBzpF_zC78G93FjmK3kH_6G_0Bx4C1B11Ig_Bj-CosDrtCs2F3wD-4BxzGo3Bh6GgWptIwjCpgClBv0DjwCnKl8C0gBv9Er_B_zE6rB_zBrWhqDioBhqE9kF_mHn3GqD9_Ioct-B2X1sN_4F50CmN__F83D35BrJ78DpnD5rE3xCpkB9uC4Q19KlmB7gHnhC5oCvmJukC7gG-Zj1HmhC54Nk_ElhL4mFztBlIpXz_CpXtrKhah6CpyElmExT94DopDr8H4Dz4HgpBn-P4DpnF_2BzqDz7BhmBt5I1mDtwEjhB_kCnsDyG12C07Br9DwUn2H69DrjEopJ79CovFzwDkiCz6D6C_uGx4CtuEkoBlhDqtC1xCw9B9yI2fjsCr-KroDsjB5sG9_ClHjal3CiN5yD7qBtK0gBhvJ4sBpyGssFwVioBlhF07ByF46B9jIurF4S0uBtjHyuE1gNw5Cp4G4iDh7RsWvvLxhBl3EhoE33H_M5jFq_EpjKmiF43BmYjxD4sB3HzSltDppG-pBxF3iG1f75B45Bt0H46B__D_NzxDroG7kHx3Cv7G5QzhEsoD19H7O5oFryBr_EpkBn-H78D5d8BnzEm0Bxb6hGqYm9CyrDolE3Xo4DvrCk-FntFwvE1XgyFymC60CtqBgpE8Og_FliB0tHrvCy8HnoBusIl9G2D7kD07B39C46B9JisDm9CitGo4DsxEo5EuwHixFk5J4-HsoDk8BmmHskC8gG03Fo4Ds0CgpEy7Fs6CouCplBksDujBwqC-7DjRg7GmX8uJooC8hD4C4nF_1D4wD7Is6C0hB03CoiDg_F9Z69J8JouFquB41I0b2-G75Cy3L1BypOldwrCqvHm9FspEu-E-U6vDquBsxE13Bi6DjsC4sBjiDwwB2HsnGmtD8vD4CogLp-C8yO8jB2xGvlCgpE6jC-7DggD02Fw6Cw-BixD-_I2tJ03CmCmqGltFguDltF2nFppEs7FlyD8yIltE0uB7uBl9FppH1RzhCian9EepkG2oC1tD-gD75I2sBvgCl0Bp5DqgF3pK8zCn4Ck1B_lEnYviKhsD1zJkiC7kGm9Ct7Dka3oD55B36L8mCvxH-bxoHwvB7zCgpEpvC0kGrZ-gDxmCs6FicksGrlC4wD-Z-yFisC2sBnoDixFxsE8zC7OmrG85Dq2D29C-lCsO83Kj3C2sN3SgtM9kCw9BppB07EpvF","tiny":false},{"name":"上街区","d":"~pGiqrh4Gpq-6wCm4GpjFhoB1vCzgEt7B_2Bv8B1RniF9pEj5BpgC1-B8P1_C6mC_hCyuE3vCs7Cv4C8lCh8F0kDnrD9N35Gg2BxuCo8I7oF-O93C7qBh1DpgCrgCj5G96OxhBvwF9yC9lKrjEvoM74Bn7C1xDhjCt-EwLtiH8mD__CqmCrIgwEx8B8oEj6D6yEs7C1xJv9BryHjjCx9K9gDnhIwH_qEy3CziB4sEhqD6mCh1D5C96EglCvuH17B_sC7uDi4B_6GjzB74B3vB5vDxQrjEttGw9E5rL5QlwCx3Cp9Dm0BttGrW5wCt1Dz4B50Cv5C4D_uHnmBp5EqpDrkEquCvQ8BjgD1oC1mDz3C71B3ev5CohCpvBi2BrjD0S5xGs_BjoFj6D77BvGpxRmZ1kC0_DpfzE_5C2oCphDqkEpEozBjsEo8C-amnBntD1_GzmH5vD3_B6C7iDwqIoCiNv9Bw3Rv3B6C10Bm4GnZkjC5ZoYruH0-bmsD9Og6G0tQ-yC7P21C_nQ7sC9bywHqyE29D2fipC83KhdwvBmvB6CwpGoY0hBk5DgGwGu2Em0HyL-gD1_FqkE3emLuiC0tHyLgc8Ui-IgR2E4_BouF0HqyEmmH4Q_xF6mCuE1RipJjnBoI_aq_MpgCyiB2DoiEksD-rB1EuwEw9EgjCwmD6ImvImiEzSmqC-yCoqB9NqqFknBs2BrxB2d2fy1D3sE6D7qBhjB9kFvQqJ47GpkEs2BpJgzG1SA9N60R8qB25BxGmkK3Q-yCtiH0xEn4D6-EnqDi7IxTmwHsWw0D9tD9E7PslFvhEqUhNwyLzyJwhBe2lD5hDiMviB04GliFtEtwEg3Bv9E_xBp7CuF59DyoCzE25B9gGokCu-B0zB8hDxR41C81B45BpZ-yCw8B8PugFypFyoC6QqpBqyEzck-C9tD6vDg3BwG0nFkakkDe24FmvF25Gu-B01D-7D2qDwiBi_C9cw0E4Dy0DwiBmjBgyCumHgpB-qF-tDo1C0Ts8CnqGy5I1oI8wMj0EoT55BgiC16EgoCnlE8D3wMuwGh2EjBjwCu1B7qEiHvzDr-El0E9rBtHhyBt6Fn0BtrF8f3rKzR","tiny":true}],"vb":{"x":112.668,"y":-42.759,"w":1.595,"h":0.985},"title":"🗺️ 郑州 12 区县 · 找图挑战","tip":"河南 · 郑州市 现行 12 个区县级单位，地图上的名字已全部隐去<br>按区 / 县 / 县级市 / 旗切分，含自治县与林区<br>双指捏合缩放 / 单指拖动平移，也可用 ＋－ 按钮<br>点错全屏闪红 + 提示音，答对有 BINGO！🎉<br>出典：阿里云 DataV 同源全精度边界，零抽稀 6 位小数，游戏示意线稿；正式用途请用带审图号的官方标准地图","winTitle":"郑州 12 个区县全部找完！","menuName":{"zh":"郑州 12 区县","en":"ZhengZhou 12 Districts","ja":"郑州の12区県"},"lang":"zh","group":"citydist","region":"华中","emoji":"豫","armed":2,"storeKey":"citydist410100Quiz.records.v1","fileCn":"郑州找区挑战.html","fileEn":"HeNan_ZhengZhou_Districts_Quiz.html","png":"郑州各区县线稿_无字.png","lodBase":null,"lodLw":null,"outline":null}};
+const $ = id => document.getElementById(id);
+const svg = $('map'), hitsG = $('hits'), linesG = $('lines');
+const NS = 'http://www.w3.org/2000/svg';
+const fx = $('fx'), ctx = fx.getContext('2d');
+let mode = 'd410100', M = MODES[mode], N = 0;
+let hitEls = [], lineEls = [], bbCache = [], outlineEl = null, armedEl = null;
+let vb = {}, down = null, dragged = false;
+let lodKey = '';
+let order = [], cur = 0, errors = 0, t0 = 0, locked = false;
+let muted = false, actx = null, parts = [], raf = 0;
+
+/* ---------- 地图构建 ---------- */
+function setVB(){ svg.setAttribute('viewBox', vb.x+' '+vb.y+' '+vb.w+' '+vb.h); applyLOD(); }
+/* 密度分级：全国区县图默认只显省界，区县边界随放大逐步显影，
+   避免 2909 条线在默认视图糊成一团；其它模式保持原样。 */
+function applyLOD(){
+  // 纯平移不改变缩放级别：完全跳过样式写入。
+  // 旧实现每帧在 :root 上重写 5 个 CSS 变量，会让 2909 个 path 全部重新计算样式。
+  const z = M.outline ? M.vb.w / Math.max(vb.w, 1e-6) : 0;
+  const key = (M.outline ? 'c' : 'n') + z.toFixed(3);
+  if(key === lodKey) return;
+  lodKey = key;
+  const s = svg.style;               // 只作用于 SVG 子树，不惊动整页 HUD
+  if(!M.outline){
+    s.setProperty('--lw','1.1px');  s.setProperty('--lop','1');
+    s.setProperty('--oop','1');     s.setProperty('--olw','1.25px');
+    s.setProperty('--lstroke','#2b2b2b');
+    return;
+  }
+  const t = Math.max(0, Math.min(1, (z - 1) / 1.7));
+  // 区县线清晰之前，省界先退场；放大后只留一套线，杜绝双层描边。
+  const fade = Math.max(0, Math.min(1, (z - 1.6) / 1.2));
+  // 370 个地级区块比 2909 个区县稀疏得多，默认视图可让边界更可见；
+  // 未配置 lodBase 的地图（全国区县）仍是原来的 0.10 / 0.42。
+  const lw0 = M.lodLw || 0.42, op0 = M.lodBase || 0.10;
+  s.setProperty('--lw', (lw0 + t * (0.92 - lw0)).toFixed(2) + 'px');
+  s.setProperty('--lop', (op0 + t * (1 - op0)).toFixed(3));
+  s.setProperty('--lstroke','#4a5668');
+  s.setProperty('--olw', (1.30 - fade * 0.42).toFixed(2) + 'px');
+  s.setProperty('--oop', (1 - fade).toFixed(3));
+}
+function buildMap(){
+  hitsG.textContent = ''; linesG.textContent = '';
+  if(outlineEl){ outlineEl.remove(); outlineEl = null; }
+  if(armedEl){ armedEl.remove(); armedEl = null; }
+  hitEls = []; lineEls = []; bbCache = []; lodKey = '';
+  M.cities.forEach((c, i) => {
+    const h = document.createElementNS(NS, 'path');
+    h.setAttribute('d', D(c.d));
+    h.setAttribute('class', 'hit');
+    h.setAttribute('fill-rule', 'evenodd');
+    h.setAttribute('vector-effect', 'non-scaling-stroke');
+    h.dataset.i = i;
+    hitsG.appendChild(h); hitEls.push(h);
+    lineEls.push(h);          // 同一节点：填充与描边合并，不再复制一份几何
+    bbCache.push(c.bb || null);
+  });
+  if(M.outline){
+    outlineEl = document.createElementNS(NS, 'path');
+    outlineEl.setAttribute('d', M.outline);
+    outlineEl.setAttribute('class', 'outline');
+    svg.insertBefore(outlineEl, linesG);
+  }
+  N = M.cities.length;
+  $('total').textContent = N;
+  $('title').textContent = M.title;
+  $('tip').innerHTML = M.tip + introSettingsHTML();
+  document.title = M.title.replace('🗺️ ', '');
+  vb = Object.assign({}, M.vb); setVB();
+}
+
+/* ---------- 缩放 / 拖动 / 双指捏合 ----------
+   手势期间不再逐帧重写 viewBox（那会让浏览器把 2909 条路径整个重新光栅化）。
+   改为把整张 SVG 提升成合成层，用 GPU 做 translate/scale；
+   松手时一次性把结果写回 viewBox，期间只发生一次重绘。            */
+const pointers = new Map();       // pointerId -> {x,y}
+let pinch = null;                 // 手势起始基准：距离 / 中点 / viewBox / 逆矩阵
+let gestureEndAt = 0;             // 手势结束后短时间内吞掉浏览器合成的 click
+let wasGesture = false;           // 本次按压是否发生过双指手势
+let gpuRAF = 0, gpuState = null, bake = null;
+
+function clampW(w){ return Math.max(M.vb.w*0.04, Math.min(M.vb.w*2.0, w)); }
+/* preserveAspectRatio="xMidYMid meet"：viewBox 等比缩放并居中留白，
+   x / y 共用同一个 px-per-unit。绝不能分别用 vb.w/clientWidth 与
+   vb.h/clientHeight 换算 —— 竖屏下元素高度有大片留白，两者可差一倍，
+   会让上下拖动松手时地图回弹一下（横向恰好撑满，所以一直是对的）。 */
+function pxPerUnit(){
+  const cw = svg.clientWidth || 1, ch = svg.clientHeight || 1;
+  return Math.min(cw / vb.w, ch / vb.h) || 1;
+}
+function svgPoint(cx, cy){
+  const m = svg.getScreenCTM();
+  if(!m) return null;
+  const p = svg.createSVGPoint(); p.x = cx; p.y = cy;
+  return p.matrixTransform(m.inverse());
+}
+function applyGPU(){
+  gpuRAF = 0;
+  const g = gpuState;
+  if(!g) return;
+  svg.classList.add('gpu');
+  document.body.classList.add('gesturing');
+  if(g.k && Math.abs(g.k - 1) > 1e-4){
+    svg.style.transformOrigin = g.ox+'px '+g.oy+'px';
+    svg.style.transform = 'translate3d('+g.tx+'px,'+g.ty+'px,0) scale('+g.k+')';
+  }else{
+    svg.style.transformOrigin = '50% 50%';
+    svg.style.transform = 'translate3d('+g.tx+'px,'+g.ty+'px,0)';
+  }
+}
+function queueGPU(g){
+  gpuState = g;
+  if(!gpuRAF) gpuRAF = requestAnimationFrame(applyGPU);   // 一帧最多一次
+}
+function commitGesture(){
+  if(gpuRAF){ cancelAnimationFrame(gpuRAF); gpuRAF = 0; }
+  const had = !!bake;
+  if(had){ vb = bake; bake = null; }
+  gpuState = null;
+  svg.classList.remove('gpu');
+  svg.style.transform = '';
+  svg.style.transformOrigin = '';
+  document.body.classList.remove('gesturing');
+  if(had) setVB();                 // 整个手势只在这里重绘一次
+}
+function zoom(f){
+  commitGesture();
+  const nw = clampW(vb.w*f);
+  const nh = nw * (vb.h/vb.w);
+  vb.x += (vb.w-nw)/2; vb.y += (vb.h-nh)/2; vb.w = nw; vb.h = nh; setVB();
+}
+function zoomAt(f, cx, cy){
+  commitGesture();
+  // 以指定屏幕点为锚缩放：该点下的地图内容不跑偏
+  const q = svgPoint(cx, cy);
+  if(!q){ zoom(f); return; }
+  const nw = clampW(vb.w*f), nh = nw*(vb.h/vb.w), k = nw/vb.w;
+  vb.x = q.x - (q.x - vb.x)*k;
+  vb.y = q.y - (q.y - vb.y)*k;
+  vb.w = nw; vb.h = nh; setVB();
+}
+$('zin').onclick = () => zoom(0.65);
+$('zout').onclick = () => zoom(1.55);
+$('zreset').onclick = () => { commitGesture(); vb = Object.assign({}, M.vb); setVB(); };
+
+function startPinch(){
+  commitGesture();               // 先落定可能存在的单指平移
+  const [a,b] = [...pointers.values()];
+  const m = svg.getScreenCTM();
+  pinch = {
+    dist0: Math.hypot(a.x-b.x, a.y-b.y) || 1,
+    cx0:(a.x+b.x)/2, cy0:(a.y+b.y)/2,
+    vb0:{x:vb.x, y:vb.y, w:vb.w, h:vb.h},
+    inv0: m ? m.inverse() : null
+  };
+  if(pinch.inv0){
+    const p = svg.createSVGPoint(); p.x = pinch.cx0; p.y = pinch.cy0;
+    const q = p.matrixTransform(pinch.inv0);
+    pinch.qx0 = q.x; pinch.qy0 = q.y;   // 起始中点在起始 viewBox 下的锚点
+  }
+  wasGesture = true;
+  dragged = true;   // 手势期间绝不当成「点选答案」
+  down = null;      // 双指时停掉单指平移，避免两套逻辑打架
+}
+function movePinch(){
+  if(!pinch || !pinch.inv0) return;
+  const [a,b] = [...pointers.values()];
+  const dist = Math.hypot(a.x-b.x, a.y-b.y) || 1;
+  const mx = (a.x+b.x)/2, my = (a.y+b.y)/2;
+  const p = svg.createSVGPoint();
+  p.x = mx; p.y = my;
+  // 每帧都从「手势起始基准」重算，不累积逐指事件的中间态误差
+  const q = p.matrixTransform(pinch.inv0);
+  const nw = clampW(pinch.vb0.w * (pinch.dist0/dist));
+  const nh = nw*(pinch.vb0.h/pinch.vb0.w), K = nw/pinch.vb0.w;
+  bake = {
+    x: pinch.qx0 - (q.x - pinch.vb0.x)*K,
+    y: pinch.qy0 - (q.y - pinch.vb0.y)*K,
+    w: nw, h: nh
+  };
+  queueGPU({tx: mx - pinch.cx0, ty: my - pinch.cy0,
+            k: pinch.vb0.w / nw, ox: pinch.cx0, oy: pinch.cy0});
+}
+function endGesture(){
+  // 只有真正发生过双指/滚轮手势才需要吞后续合成 click，普通单击不能被误伤
+  if(wasGesture) gestureEndAt = Date.now();
+  if(pointers.size >= 2){ startPinch(); return; }
+  if(pointers.size === 1){
+    // 先松开一指：把缩放落定后，剩下那指接着当单指拖动
+    commitGesture();
+    const p = [...pointers.values()][0];
+    down = {x:p.x, y:p.y, vx:vb.x, vy:vb.y, s:pxPerUnit()};
+    pinch = null; dragged = true; return;
+  }
+  // 普通单击（未拖动、未手势）不能把 dragged 置 true，否则随后到达的 click 会被吞掉
+  commitGesture();
+  pinch = null; down = null;
+  if(wasGesture || dragged) dragged = true;
+  wasGesture = false;
+}
+
+svg.addEventListener('pointerdown', e => {
+  pointers.set(e.pointerId, {x:e.clientX, y:e.clientY});
+  if(pointers.size === 1){
+    commitGesture();
+    gestureEndAt = 0;              // 新的一次按压 = 新意图，解除点击抑制
+    wasGesture = false;
+    down = {x:e.clientX, y:e.clientY, vx:vb.x, vy:vb.y, s:pxPerUnit()};
+    dragged = false; pinch = null;
+  } else if(pointers.size === 2){
+    startPinch();
+  } else { dragged = true; down = null; }
+});
+window.addEventListener('pointermove', e => {
+  if(!pointers.has(e.pointerId)) return;
+  pointers.set(e.pointerId, {x:e.clientX, y:e.clientY});
+  if(pointers.size >= 2){ if(pinch) movePinch(); return; }
+  if(!down) return;
+  const dx = e.clientX - down.x, dy = e.clientY - down.y;
+  if(Math.abs(dx)+Math.abs(dy) > 6) dragged = true;
+  if(dragged){
+    // 只更新 GPU 位移；viewBox 留到松手再写回，全程零 SVG 重绘。
+    // 屏幕 dx/dy 像素 ÷ 等比 px-per-unit = viewBox 位移；x/y 用同一个
+    // 系数，GPU 位移与落定后的 viewBox 严格等价，松手零跳变。
+    bake = {x: down.vx - dx / down.s,
+            y: down.vy - dy / down.s,
+            w: vb.w, h: vb.h};
+    queueGPU({tx:dx, ty:dy, k:1});
+  }
+});
+['pointerup','pointercancel'].forEach(t =>
+  window.addEventListener(t, e => {
+    if(!pointers.has(e.pointerId)) return;
+    pointers.delete(e.pointerId);
+    endGesture();
+  }));
+// 桌面端：滚轮 / 触控板捏合，以光标为锚缩放
+svg.addEventListener('wheel', e => {
+  e.preventDefault();
+  zoomAt(e.deltaY > 0 ? 1.12 : 0.89, e.clientX, e.clientY);
+  dragged = true; wasGesture = true; gestureEndAt = Date.now();
+}, {passive:false});
+// iOS Safari 原生手势兜底，别让整页跟着缩放
+['gesturestart','gesturechange'].forEach(t =>
+  svg.addEventListener(t, e => e.preventDefault()));
+
+/* ---------- 答对特效：粒子 + BINGO! ---------- */
+function resizeFx(){
+  const d = window.devicePixelRatio || 1;
+  fx.width = innerWidth*d; fx.height = innerHeight*d;
+  fx.style.width = innerWidth+'px'; fx.style.height = innerHeight+'px';
+  ctx.setTransform(d,0,0,d,0,0);
+}
+window.addEventListener('resize', resizeFx); resizeFx();
+const COLORS = ['#ff5252','#ffca28','#42a5f5','#66bb6a','#ab47bc','#26c6da','#ff7043','#ec407a'];
+function burst(x,y){
+  for(let i=0;i<90;i++){
+    const a = Math.random()*Math.PI*2, sp = 2+Math.random()*7;
+    parts.push({x,y, vx:Math.cos(a)*sp, vy:Math.sin(a)*sp-3.5, g:0.17,
+      w:3+Math.random()*5, h:5+Math.random()*9,
+      rot:Math.random()*6, vr:(Math.random()-.5)*.35,
+      c:COLORS[i%COLORS.length], life:1, decay:0.011+Math.random()*0.012,
+      circle:Math.random()<0.28});
+  }
+  const b = $('bingo');
+  b.style.left = x+'px'; b.style.top = y+'px';
+  b.classList.remove('go'); void b.offsetWidth; b.classList.add('go');
+  if(!raf) raf = requestAnimationFrame(fxLoop);
+}
+function fxLoop(){
+  ctx.clearRect(0,0,innerWidth,innerHeight);
+  parts = parts.filter(p => p.life > 0);
+  for(const p of parts){
+    p.vy += p.g; p.x += p.vx; p.y += p.vy; p.rot += p.vr; p.life -= p.decay;
+    ctx.save(); ctx.globalAlpha = Math.max(0,p.life);
+    ctx.translate(p.x,p.y); ctx.rotate(p.rot); ctx.fillStyle = p.c;
+    if(p.circle){ ctx.beginPath(); ctx.arc(0,0,p.w/2,0,Math.PI*2); ctx.fill(); }
+    else ctx.fillRect(-p.w/2,-p.h/2,p.w,p.h);
+    ctx.restore();
+  }
+  if(parts.length) raf = requestAnimationFrame(fxLoop);
+  else { raf = 0; ctx.clearRect(0,0,innerWidth,innerHeight); }
+}
+function clearFx(){
+  parts = [];
+  if(raf){ cancelAnimationFrame(raf); raf = 0; }
+  ctx.clearRect(0,0,innerWidth,innerHeight);
+  $('bingo').classList.remove('go');
+}
+
+/* ---------- 答对 / 点错音效（Web Audio 合成，离线可用） ----------
+   答对只保留上扬叮咚音效，不朗读英文 "Bingo"。 */
+function initAudio(){
+  if(!actx){
+    const C = window.AudioContext || window.webkitAudioContext;
+    if(C) actx = new C();
+  }
+  if(actx && actx.state === 'suspended') actx.resume();
+}
+function playCorrect(){
+  if(muted) return;
+  initAudio();
+  if(!actx) return;
+  const t = actx.currentTime;
+  [523.25, 659.25, 783.99, 1046.50].forEach((f,i) => {
+    const o = actx.createOscillator(), g = actx.createGain(), s = t + i*0.075;
+    o.type = 'triangle'; o.frequency.value = f;
+    g.gain.setValueAtTime(0.0001, s);
+    g.gain.linearRampToValueAtTime(0.16, s+0.018);
+    g.gain.exponentialRampToValueAtTime(0.0001, s+0.30);
+    o.connect(g).connect(actx.destination); o.start(s); o.stop(s+0.32);
+  });
+  const o = actx.createOscillator(), g = actx.createGain(), s = t+0.30;
+  o.type = 'sine';
+  o.frequency.setValueAtTime(1500,s);
+  o.frequency.exponentialRampToValueAtTime(2600,s+0.22);
+  g.gain.setValueAtTime(0.0001,s);
+  g.gain.linearRampToValueAtTime(0.09,s+0.04);
+  g.gain.exponentialRampToValueAtTime(0.0001,s+0.28);
+  o.connect(g).connect(actx.destination); o.start(s); o.stop(s+0.30);
+}
+function playWrong(){
+  // 答错：两声短促下行低音，经低通滤波做「闷闷的 ✗」提示
+  if(muted) return;
+  initAudio();
+  if(!actx) return;
+  const t = actx.currentTime;
+  [[196, 147, 0], [165, 110, 0.13]].forEach(([f1, f2, off]) => {
+    const s = t + off, o = actx.createOscillator(), g = actx.createGain();
+    const lp = actx.createBiquadFilter();
+    lp.type = 'lowpass'; lp.frequency.value = 900;
+    o.type = 'sawtooth';
+    o.frequency.setValueAtTime(f1, s);
+    o.frequency.exponentialRampToValueAtTime(f2, s + 0.15);
+    g.gain.setValueAtTime(0.0001, s);
+    g.gain.linearRampToValueAtTime(0.11, s + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, s + 0.19);
+    o.connect(lp).connect(g).connect(actx.destination);
+    o.start(s); o.stop(s + 0.20);
+  });
+}
+$('sound').onclick = () => {
+  muted = !muted;
+  $('sound').textContent = muted ? '🔇' : '🔊';
+  if(muted){
+    if(actx && actx.state === 'running') actx.suspend();
+  } else initAudio();
+};
+
+/* ---------- 通关战绩：按模式分别、本机永久保存 ---------- */
+const STORE_KEY = 'citydist410100Quiz.records.v1';
+let storeOK = true;
+function normRecords(a){
+  return a.filter(r => r && typeof r.sec === 'number').map(r => {
+    const n = r.n || 0, errors = r.errors || 0;
+    return {ts:r.ts || Date.now(), sec:r.sec, n, errors,
+            acc: typeof r.acc === 'number' ? r.acc : (n+errors ? n/(n+errors)*100 : 100)};
+  });
+}
+function loadRecords(){
+  try{
+    const o = JSON.parse(localStorage.getItem(STORE_KEY) || '{}');
+    return {d410100: normRecords(Array.isArray(o.d410100) ? o.d410100 : [])};
+  }catch(e){ storeOK = false; return {d410100:[]}; }
+}
+let records = loadRecords();
+function saveRecords(){
+  try{ localStorage.setItem(STORE_KEY, JSON.stringify(records)); }
+  catch(e){ storeOK = false; }
+}
+function fmtSec(s){
+  return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');
+}
+function fmtDate(ts){
+  const d = new Date(ts), p = n => String(n).padStart(2,'0');
+  return p(d.getMonth()+1)+'-'+p(d.getDate())+' '+p(d.getHours())+':'+p(d.getMinutes());
+}
+function renderBoard(highlightTs){
+  const cfg = {d410100:{el:'rec-d410100', label:'郑州 12 区县'}};
+  for(const k of ['d410100']){
+    const arr = records[k], c = cfg[k];
+    const bestSec = arr.length ? Math.min(...arr.map(r=>r.sec)) : null;
+    const bestAcc = arr.length ? Math.max(...arr.map(r=>r.acc)) : null;
+    let html = '<h3>'+c.label+' <span>共 '+arr.length+' 次通关</span></h3>'
+      + '<div class="stats">'
+      + '<div class="stat"><b>'+(bestAcc===null?'—':bestAcc.toFixed(1)+'%')+'</b><span>🎯 最高正确率</span></div>'
+      + '<div class="stat"><b>'+(bestSec===null?'—':fmtSec(bestSec))+'</b><span>🏆 最快用时</span></div>'
+      + '<div class="stat"><b>'+arr.length+'</b><span>✅ 通关次数</span></div></div>';
+    if(!arr.length){
+      html += '<div class="empty">还没有通关记录，'+c.label+'全找完一次就会出现在这里</div>';
+    }else{
+      html += '<div class="list">';
+      [...arr].sort((a,b)=>(b.acc-a.acc)||(a.sec-b.sec)||(b.ts-a.ts)).forEach((r, idx) => {
+        html += '<div class="row'+(idx===0?' best':'')+(r.ts===highlightTs?' new':'')+'">'
+          + '<span>'+fmtDate(r.ts)+'</span>'
+          + '<span>⏱ '+fmtSec(r.sec)+'</span>'
+          + '<span>🎯 '+r.acc.toFixed(1)+'%</span>'
+          + '<span class="t">错 '+r.errors+' 次</span></div>';
+      });
+      html += '</div>';
+    }
+    $(c.el).innerHTML = html;
+  }
+  if(!storeOK) $('rec-d410100').insertAdjacentHTML('afterbegin',
+    '<div class="empty">⚠️ 当前环境无法写入本地存储，记录仅本次有效</div>');
+}
+
+/* ---------- 出题 / 判定 ---------- */
+function shuffle(a){
+  for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}
+  return a;
+}
+function setStatus(text, cls){
+  const s=$('status'); s.textContent=text; s.className='status'+(cls?' '+cls:'');
+}
+function question(){
+  const c = M.cities[order[cur]];
+  if(armedEl){ armedEl.remove(); armedEl = null; }
+  if(c.tiny){
+    armedEl = document.createElementNS(NS, 'path');
+    armedEl.setAttribute('d', D(c.d));
+    armedEl.setAttribute('class', 'armed');
+    armedEl.dataset.i = String(order[cur]);
+    hitsG.appendChild(armedEl);
+  }
+  $('target').innerHTML = pyTargetHTML(c);
+  if(c.plate){
+    const pl=document.createElement('small');
+    pl.className='plate'; pl.textContent='('+c.plate+')';
+    $('target').appendChild(pl);
+  }
+  $('step').textContent = '第 '+(cur+1)+' / '+N+' 题';
+  setStatus('在地图上点一下你认为的位置', '');
+}
+function flashRed(){
+  const f=$('flash'); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on');
+  const a=$('app'); a.classList.remove('shake'); void a.offsetWidth; a.classList.add('shake');
+}
+function finish(){
+  const sec = Math.round((Date.now()-t0)/1000);
+  const mm = String(Math.floor(sec/60)).padStart(2,'0'), ss = String(sec%60).padStart(2,'0');
+  $('wintitle').textContent = M.winTitle;
+  $('wintime').textContent = '⏱ 用时 '+mm+':'+ss;
+
+  // 正确率 = 答对题数 ÷ 总点击次数（总共点了 N + errors 次）
+  const acc = N + errors ? N/(N+errors)*100 : 100;
+  const prev = records[mode], had = prev.length > 0;
+  const bestSec = had ? Math.min(...prev.map(r=>r.sec)) : Infinity;
+  const bestAcc = had ? Math.max(...prev.map(r=>r.acc)) : -1;
+  const rec = {ts:Date.now(), sec, n:N, errors, acc};
+  records[mode].push(rec);
+  saveRecords();
+  renderBoard(rec.ts);
+
+  $('winscore').textContent = '🎯 正确率 '+acc.toFixed(1)+'% · 点错 '+errors+' 次';
+  const badges = [];
+  if(!storeOK) badges.push('⚠️ 本机存储不可用');
+  else if(!had) badges.push('📌 首次通关');
+  else {
+    if(sec < bestSec) badges.push('🏆 最快纪录');
+    if(acc > bestAcc) badges.push('🎯 正确率新高');
+  }
+  $('winnew').textContent = (badges.length ? badges.join(' · ')+' · ' : '') + '已记入下方战绩';
+  $('win').classList.add('show');
+}
+function reset(){
+  order = shuffle(M.cities.map((_,i)=>i)); cur=0; errors=0; locked=false; t0=Date.now();
+  hitEls.forEach(e=>e.classList.remove('done','miss','skipped'));
+  lineEls.forEach(e=>e.classList.remove('done','miss','skipped')); /* QUIZ_PATCH_RESETCLEAR */
+  $('found').textContent='0'; $('err').textContent='0'; $('barfill').style.width='0%';
+  $('win').classList.remove('show');
+  clearFx(); if(window.__quiz) window.__quiz.onReset(); /* QUIZ_PATCH_RESETHOOK */
+  vb = Object.assign({}, M.vb); setVB();
+  question();
+}
+function resolveHit(e, i){
+  // 以「点击点真正落在谁的轮廓里」为准，而不是以 DOM 谁在上面为准。
+  // 细小区域有透明外扩命中边，彼此/与邻区会重叠，几何判定可避免误判卡关。
+  const m = svg.getScreenCTM();
+  if(!m) return i;
+  const p = svg.createSVGPoint();
+  p.x = e.clientX; p.y = e.clientY;
+  const q = p.matrixTransform(m.inverse());
+  // 全国区县图有 2600+ 个区域，逐个 isPointInFill 会卡：
+  // 先用数据里的 bbox 纯数值预筛（tiny 额外放宽以覆盖透明命中边），
+  // 再只对少数候选做真正的几何判定。没有 bbox 的旧模式自动退化为全量。
+  const cand = [];
+  for(let j=0;j<N;j++){
+    const b = bbCache[j], c = M.cities[j];
+    let pad = 0;
+    if(c.tiny && b) pad = Math.max(b[2], b[3]) * 0.3 + 0.03;
+    if(!b || (q.x >= b[0]-pad && q.x <= b[0]+b[2]+pad &&
+              q.y >= b[1]-pad && q.y <= b[1]+b[3]+pad)) cand.push(j);
+  }
+  const ans = order[cur];
+  if(cand.indexOf(ans) < 0) cand.push(ans);   // 当前题永远保留判定资格
+  const inFill = j => { try { return hitEls[j].isPointInFill(q); } catch(_){ return false; } };
+  // 1. 落在任何细小区域本体内部 → 以它为准（大省多边形可能覆盖港澳，需优先）
+  for(const j of cand) if(M.cities[j].tiny && inFill(j)) return j;
+  // 2. 正问细小区域时，只有它自己的 armed 命中边会放大；命中它即算答对。
+  //    公开数据里大省多边形常把港澳/东京等小区域整个包住，
+  //    若先判普通区域会让「明明点中了小区域」被判成邻区，直接卡关。
+  //    但中心城区（1~2px 窄命中边）会擦到邻区边界：若点同时落在别的普通区
+  //    本体里，则以本体为准判错；宽命中边（港澳/小州等，>3px）保持原逻辑。
+  if(M.cities[ans].tiny && i===ans){
+    const sw = parseFloat(getComputedStyle(armedEl || hitEls[ans]).strokeWidth) || 0;
+    if(sw > 3) return ans;
+    let inOther = false;
+    for(const j of cand) if(!M.cities[j].tiny && j!==ans && inFill(j)){ inOther = true; break; }
+    if(!inOther) return ans;
+  }
+  // 3. 落在普通区域本体内部 → 算那个区域
+  for(const j of cand) if(!M.cities[j].tiny && inFill(j)) return j;
+  // 4. 兜底：用 DOM 实际命中的区域
+  return i;
+}
+hitsG.addEventListener('click', e => {
+  const h = e.target.closest('path[data-i]');
+  if(!h || locked || $('win').classList.contains('show')) return;
+  // 双指 / 滚轮结束后浏览器可能补发 click，吞掉，避免误判成答题
+  if(Date.now() - gestureEndAt < 300) return;
+  if(dragged){ dragged = false; return; }
+  const i = resolveHit(e, +h.dataset.i), ans = order[cur];
+  // 防误触：已经答对点亮的区域再点直接吞掉，
+  // 不红闪、不加错误数、不播音效、不改题目，也不重播答对特效
+  if(hitEls[i].classList.contains('done')) return;
+  if(window.__quiz && window.__quiz.guard(i)) return; /* QUIZ_PATCH_GUARD */
+  const hh = hitEls[i], ll = lineEls[i];
+  if(i === ans){
+    locked = true;
+    hh.classList.remove('miss'); ll.classList.remove('miss');
+    hh.classList.add('done'); ll.classList.add('done');
+    if(window.__quiz) window.__quiz.onCorrect(i); /* QUIZ_PATCH_CORRECT */
+    $('found').textContent = String(cur+1);
+    $('barfill').style.width = ((cur+1)/N*100)+'%';
+    setStatus('✅ 找对了！BINGO!', 'good');
+    burst(e.clientX, e.clientY);
+    playCorrect();
+    setTimeout(() => {
+      cur++;
+      if(cur >= N){ finish(); return; }
+      locked = false; question(); if(window.__quiz) window.__quiz.sync(); /* QUIZ_PATCH_SYNC */
+    }, 780);
+  } else {
+    errors++; $('err').textContent = String(errors);
+    flashRed(); playWrong(); setStatus('❌ 不对，请重试！', 'bad');
+    if(window.__quiz) window.__quiz.onWrong(i); /* QUIZ_PATCH_WRONG */
+    hh.classList.add('miss'); ll.classList.add('miss');
+    setTimeout(() => { hh.classList.remove('miss'); ll.classList.remove('miss'); }, 600);
+  }
+});
+
+/* ---------- 模式切换 ---------- */
+document.querySelectorAll('.modes button').forEach(btn => {
+  btn.onclick = () => {
+    if(btn.dataset.mode === mode) return;
+    mode = btn.dataset.mode; M = MODES[mode];
+    document.querySelectorAll('.modes button').forEach(b =>
+      b.classList.toggle('on', b === btn));
+    buildMap(); reset();
+  };
+});
+$('restart').onclick = reset;
+$('playagain').onclick = reset;
+
+buildMap(); reset(); renderBoard();
+
+/* ---------- 悬浮 HUD：说明 / 战绩点开才铺开 ---------- */
+(function(){
+  const tip = $('tip'), board = document.querySelector('.board');
+  const head = board ? board.querySelector('h2') : null;
+  if(tip) tip.addEventListener('click', e => {
+    e.stopPropagation(); tip.classList.toggle('open');
+  });
+  if(head) head.addEventListener('click', e => {
+    e.stopPropagation(); board.classList.toggle('open');
+  });
+  document.addEventListener('click', e => {
+    if(tip && tip.classList.contains('open') && !tip.contains(e.target))
+      tip.classList.remove('open');
+    if(board && board.classList.contains('open') && !board.contains(e.target))
+      board.classList.remove('open');
+  });
+})();
+
+/* ===== 站点桥接：战绩写进统一 key，主页菜单才能汇总 43 张图 ===== */
+(function(){
+  var K = "d410100", ALL = 'mapQuizAll.records.v1';
+  try{ localStorage.setItem('mapQuizAll.lastMode', K); }catch(e){}
+  try{
+    var _save = saveRecords;
+    saveRecords = function(){
+      _save.apply(this, arguments);
+      try{
+        var all = JSON.parse(localStorage.getItem(ALL) || '{}') || {};
+        var own = (records && (records[K] || records[Object.keys(records)[0]])) || [];
+        all[K] = own;
+        localStorage.setItem(ALL, JSON.stringify(all));
+      }catch(e){}
+    };
+  }catch(e){}
+})();
+/* INTRO_JS_TAIL_START */
+
+(function(){
+  const _q = question;
+  question = function(){
+    _q.apply(this, arguments);
+    try{ renderIntro(M.cities[order[cur]].name); }catch(e){}
+  };
+  const tip = $('tip');
+  if(tip){
+    tip.addEventListener('click', e => {
+      if(e.target && e.target.closest && e.target.closest('#introSetting'))
+        e.stopImmediatePropagation();
+    }, true);
+    tip.addEventListener('change', e => {
+      if(!e.target || e.target.id !== 'introToggle') return;
+      showIntro = !!e.target.checked;
+      try{ localStorage.setItem(INTRO_KEY, showIntro ? '1' : '0'); }catch(err){}
+      try{ renderIntro(M.cities[order[cur]].name); }catch(err){}
+    });
+  }
+  try{ renderIntro(M.cities[order[cur]].name); }catch(e){}
+})();
+/* INTRO_JS_TAIL_END */
+/* QUIZ_JS_START */
+/* ===== 玩法移植 v1：跳过 / 学习模式 / 绿黄常驻 / HUD / 统一设置 =====
+   与主 script 同一词法作用域，直接读写 order / cur / errors / locked / N /
+   M / hitEls / lineEls / question / finish / reset / showIntro 等既有绑定。 */
+(function(){
+  var KEY='mapQuizAll.quizSettings.v1';
+  var WORDS={
+    zh:{title:'⚙️ 设置',g1:'显示模式',g2:'显示',g3:'玩法',g4:'声音',g5:'操作',
+      theme:['跟随系统','浅色','深色'],intro:'显示地方简介',sound:'音效',
+      wrong:'答错显示点错的名字',green:'答对保持绿色点亮',amber:'跳过保持黄色点亮',
+      skip:'显示 ⏭ 跳过按钮',g6:'本局题数',lenAll:'全部',
+      tip:'📖 查看说明',board:'🏆 通关战绩',
+      clear:'🧹 清除点亮',restart:'↻ 重新开始本局',
+      note:'所有开关即时生效并保存在本机；☰ 里的显示模式与本面板双向同步。'},
+    ja:{title:'⚙️ 設定',g1:'表示モード',g2:'表示',g3:'遊び方',g4:'音',g5:'操作',
+      theme:['システム','ライト','ダーク'],intro:'地域の紹介を表示',sound:'効果音',
+      wrong:'誤答時に地点名を表示',green:'正解を緑で残す',amber:'スキップを黄色で残す',
+      skip:'⏭ スキップを表示',g6:'問題数',lenAll:'すべて',
+      tip:'📖 説明',board:'🏆 戦績',
+      clear:'🧹 マークを消去',restart:'↻ やり直す',
+      note:'設定はすぐ反映され、この端末に保存されます。'},
+    en:{title:'⚙️ Settings',g1:'Theme',g2:'Display',g3:'Gameplay',g4:'Sound',g5:'Actions',
+      theme:['System','Light','Dark'],intro:'Show place intro',sound:'Sound',
+      wrong:'Show name on wrong tap',green:'Keep solved green',amber:'Keep skipped amber',
+      skip:'Show ⏭ skip button',g6:'Questions per round',lenAll:'All',
+      tip:'📖 About',board:'🏆 Records',
+      clear:'🧹 Clear marks',restart:'↻ Restart round',
+      note:'Settings apply instantly and are saved on this device.'}
+  };
+  function lang(){
+    try{return (typeof INTRO_LANG!=='undefined'&&WORDS[INTRO_LANG])?INTRO_LANG:'zh';}
+    catch(e){return 'zh';}
+  }
+  var W=WORDS[lang()];
+  var $=function(id){return document.getElementById(id);};
+  var DEF={keepGreen:true,keepAmber:true,showWrongName:true,showSkip:true,roundN:0};
+  var cfg=Object.assign({},DEF);
+  try{
+    var raw=localStorage.getItem(KEY);
+    if(raw){var o=JSON.parse(raw)||{};
+      for(var k in DEF){
+        if(k==='roundN'){if(o[k]===10||o[k]===20||o[k]===0)cfg[k]=o[k];}
+        else if(typeof o[k]==='boolean')cfg[k]=o[k];
+      }}
+  }catch(e){}
+  function saveCfg(){try{localStorage.setItem(KEY,JSON.stringify(cfg));}catch(e){}}
+
+  var qSkipped=0, awaitingNext=false, toastT=0, lastWrong=-1;
+  var hud,nextBtn,toast,panel,fill,cnt,skipBtn;
+
+  function nameOf(i){
+    try{
+      var c=M.cities[i];if(!c)return '';
+      var n=c.name||c.zh||'';
+      if(c.plate)n+='（'+c.plate+'）';
+      return n;
+    }catch(e){return '';}
+  }
+  function showToast(text,kind,ms){
+    if(!toast)return;
+    toast.textContent=text;
+    toast.className='q-toast show'+(kind?' '+kind:'');
+    clearTimeout(toastT);
+    toastT=setTimeout(function(){toast.classList.remove('show');},ms||2600);
+  }
+  function mark(i,cls,on){
+    try{
+      [hitEls[i],lineEls[i]].forEach(function(e){
+        if(!e)return;
+        if(on)e.classList.add(cls);else e.classList.remove(cls);
+      });
+    }catch(e){}
+  }
+  function clearMarks(){
+    try{
+      [hitEls,lineEls].forEach(function(arr){
+        arr.forEach(function(e){e.classList.remove('done','miss','skipped');});
+      });
+    }catch(e){}
+  }
+  function sync(){
+    if(!hud)return;
+    var done=0;
+    try{done=hitEls.filter(function(e){return e.classList.contains('done');}).length;}catch(e){}
+    cnt.textContent='✅ '+done+'/'+N+' · ❌ '+errors+' · ⏭ '+qSkipped;
+    fill.style.width=(N?((cur+(awaitingNext?1:0))/N*100):0)+'%';
+    skipBtn.hidden=!cfg.showSkip;
+    if(!awaitingNext)nextBtn.classList.remove('show');
+  }
+
+  /* ---- 建 DOM ---- */
+  function build(){
+    hud=document.createElement('div');hud.id='qHud';
+    hud.innerHTML='<div class="qh-bar"><i id="qhFill"></i></div>'+
+      '<div class="qh-row"><span id="qhCnt"></span>'+
+      '<button id="qhSkip" type="button" class="qh-skip">⏭ 跳过</button>'+
+      '</div>';
+    document.body.appendChild(hud);
+    fill=$('qhFill');cnt=$('qhCnt');skipBtn=$('qhSkip');
+
+    nextBtn=document.createElement('button');nextBtn.id='qNext';
+    nextBtn.type='button';nextBtn.textContent='下一题 →';
+    document.body.appendChild(nextBtn);
+
+    toast=document.createElement('div');toast.id='qToast';
+    toast.className='q-toast';
+    document.body.appendChild(toast);
+
+    panel=document.createElement('div');panel.id='qSettings';
+    panel.innerHTML=settingsHTML();
+    document.body.appendChild(panel);
+
+    skipBtn.addEventListener('click',function(e){e.preventDefault();e.stopPropagation();skip();});
+    nextBtn.addEventListener('click',function(e){e.preventDefault();e.stopPropagation();advance();});
+    panel.addEventListener('click',function(e){
+      if(e.target===panel){closeSettings();return;}
+      var b=e.target.closest?e.target.closest('button[data-act]'):null;
+      if(!b)return;
+      e.stopPropagation();
+      handleAct(b.getAttribute('data-act'),b.getAttribute('data-v'));
+    });
+    document.addEventListener('keydown',function(e){
+      if(e.key==='Escape'&&panel.classList.contains('show'))closeSettings();
+    },true);
+    /* 跨标签页：☰ / 其它页改设置后，本页开关跟着高亮 */
+    window.addEventListener('storage',function(e){
+      if(e.key===KEY){try{var o=JSON.parse(e.newValue||'{}')||{};
+        for(var k in DEF)if(typeof o[k]==='boolean')cfg[k]=o[k];}catch(x){}syncSettings();}
+      if(e.key==='mapQuizAll.theme.v1')syncSettings();
+    });
+    syncSettings();sync();
+  }
+
+  function settingsHTML(){
+    var row=function(act,label,on){
+      return '<div class="qs-row"><span>'+label+'</span>'+
+        '<button type="button" class="qs-sw'+(on?' on':'')+'" data-act="'+act+'">'+
+        (on?onLabel():offLabel())+'</button></div>';
+    };
+    var onLabel=function(){return lang()==='en'?'On':lang()==='ja'?'オン':'开';};
+    var offLabel=function(){return lang()==='en'?'Off':lang()==='ja'?'オフ':'关';};
+    var tri='<div class="qs-group">'+W.g1+'</div><div class="qs-tri">'+
+      ['auto','light','dark'].map(function(v,i){
+        return '<button type="button" data-act="theme" data-v="'+v+'">'+W.theme[i]+'</button>';
+      }).join('')+'</div>';
+    var h='<div class="qs-panel"><div class="qs-head"><b>'+W.title+'</b>'+
+      '<button type="button" data-act="close" aria-label="关闭">✕</button></div>'+tri+
+      '<div class="qs-group">'+W.g2+'</div>'+
+      row('intro',W.intro,introOn())+row('wrong',W.wrong,cfg.showWrongName)+
+      '<div class="qs-group">'+W.g3+'</div>'+
+      row('green',W.green,cfg.keepGreen)+row('amber',W.amber,cfg.keepAmber)+
+      row('skip',W.skip,cfg.showSkip)+
+      '<div class="qs-group">'+W.g6+'</div>'+
+      '<div class="qs-len">'+[[0,W.lenAll],[10,'10 题'],[20,'20 题']].map(function(p){
+        return '<button type="button" data-act="len" data-v="'+p[0]+'">'+p[1]+'</button>';
+      }).join('')+'</div>'+
+      '<div class="qs-group">'+W.g4+'</div>'+row('sound',W.sound,soundOn())+
+      '<div class="qs-group">'+W.g5+'</div>'+
+      '<div class="qs-acts">'+
+      '<button type="button" data-act="tip">'+W.tip+'</button>'+
+      '<button type="button" data-act="clear">'+W.clear+'</button>'+
+      '<button type="button" data-act="restart">'+W.restart+'</button>'+
+      '</div><div class="qs-note">'+W.note+'</div></div>';
+    return h;
+  }
+  function introOn(){
+    try{
+      var el=$('introToggle');
+      if(el)return !!el.checked;
+      return localStorage.getItem('mapQuizAll.showIntro')!=='0';
+    }catch(e){return true;}
+  }
+  function soundOn(){
+    try{var s=$('sound');return !(s&&/🔇|静音/.test(s.textContent||''));}catch(e){return true;}
+  }
+  function themePref(){
+    try{return (typeof window.getTheme==='function')?window.getTheme():
+      (localStorage.getItem('mapQuizAll.theme.v1')||'auto');}catch(e){return 'auto';}
+  }
+  function syncSettings(){
+    if(!panel)return;
+    var p=themePref();
+    panel.querySelectorAll('.qs-tri button[data-v]').forEach(function(b){
+      var on=b.getAttribute('data-v')===p;b.classList.toggle('on',on);
+      b.setAttribute('aria-pressed',on?'true':'false');
+    });
+    var vals={intro:introOn(),wrong:cfg.showWrongName,green:cfg.keepGreen,
+      amber:cfg.keepAmber,skip:cfg.showSkip,sound:soundOn()};
+    panel.querySelectorAll('.qs-len button[data-v]').forEach(function(b){
+      var on=+b.getAttribute('data-v')===cfg.roundN;
+      b.classList.toggle('on',on);b.setAttribute('aria-pressed',on?'true':'false');
+    });
+    panel.querySelectorAll('.qs-row .qs-sw[data-act]').forEach(function(b){
+      var on=!!vals[b.getAttribute('data-act')];b.classList.toggle('on',on);
+      b.textContent=on?(lang()==='en'?'On':lang()==='ja'?'オン':'开')
+                      :(lang()==='en'?'Off':lang()==='ja'?'オフ':'关');
+    });
+    /* 同步 ☰ 里的三态高亮（同页 storage 事件不触发，手动补一次） */
+    var qm=$('uiQuickMenu');
+    if(qm)qm.querySelectorAll('#qmTheme button[data-theme]').forEach(function(b){
+      b.classList.toggle('on',b.getAttribute('data-theme')===p);
+    });
+  }
+  function handleAct(act,v){
+    if(act==='close'){closeSettings();return;}
+    if(act==='theme'){
+      if(typeof window.setTheme==='function')window.setTheme(v);
+      else{try{localStorage.setItem('mapQuizAll.theme.v1',v);}catch(e){}
+        document.documentElement.setAttribute('data-theme',v==='dark'?'dark':'light');}
+      syncSettings();return;
+    }
+    if(act==='intro'){
+      var on=!introOn();
+      try{showIntro=on;localStorage.setItem('mapQuizAll.showIntro',on?'1':'0');}catch(e){}
+      var t=$('introToggle');if(t)t.checked=on;
+      try{renderIntro(M.cities[order[cur]].name);}catch(e){}
+      syncSettings();return;
+    }
+    if(act==='sound'){
+      var s=$('sound');if(s)s.click();
+      /* sound.click() 自己的监听会改文案，稍后再同步一次 */
+      setTimeout(syncSettings,0);syncSettings();return;
+    }
+    if(act==='wrong'||act==='green'||act==='amber'||act==='skip'){
+      var map={wrong:'showWrongName',green:'keepGreen',amber:'keepAmber',skip:'showSkip'};
+      var k=map[act];cfg[k]=!cfg[k];
+      saveCfg();sync();syncSettings();return;
+    }
+    if(act==='len'){
+      cfg.roundN=(+v===10||+v===20)?+v:0;
+      saveCfg();syncSettings();
+      try{reset();}catch(e){}   /* 即时生效：重开一局按新题数 */
+      return;
+    }
+    if(act==='tip'){
+      closeSettings();var tp=$('tip');if(tp)tp.classList.add('open');return;
+    }
+    if(act==='clear'){clearMarks();sync();return;}
+    if(act==='restart'){closeSettings();try{reset();}catch(e){}return;}
+  }
+  function openSettings(){
+    if(!panel)build();
+    panel.classList.add('show');
+    var app=$('app');if(app)app.classList.add('qset-open');
+    syncSettings();
+  }
+  function closeSettings(){
+    if(!panel)return;
+    panel.classList.remove('show');
+    var app=$('app');if(app)app.classList.remove('qset-open');
+  }
+
+  /* ---- 玩法：跳过 → 下一题 ---- */
+  function canAct(){
+    try{return !locked && !$('win').classList.contains('show');}catch(e){return false;}
+  }
+  function skip(){
+    if(!canAct())return;
+    var ans=order[cur];
+    errors++;qSkipped++;
+    try{$('err').textContent=String(errors);}catch(e){}
+    if(cfg.keepAmber){
+      mark(ans,'skipped',true);
+    }else{
+      mark(ans,'skipped',true);
+      var a=[ans];setTimeout(function(){mark(a[0],'skipped',false);},600);
+    }
+    locked=true;awaitingNext=true;
+    try{$('barfill').style.width=((cur+1)/N*100)+'%';}catch(e){}
+    showToast('⏭ 已跳过：'+nameOf(ans),'skip name',3200);
+    nextBtn.classList.add('show');sync();
+  }
+  function advance(){
+    if(!awaitingNext)return;
+    awaitingNext=false;nextBtn.classList.remove('show');
+    cur++;
+    if(cur>=N){try{finish();}catch(e){}sync();return;}
+    locked=false;
+    try{question();}catch(e){}
+    sync();
+  }
+
+  /* ---- 供主 click handler 调用的 4 个钩子 ---- */
+  var api={
+    guard:function(i){
+      try{
+        if(hitEls[i].classList.contains('skipped'))return true;
+      }catch(e){}
+      return false;
+    },
+    onCorrect:function(i){
+      if(!cfg.keepGreen){
+        setTimeout(function(){mark(i,'done',false);},760);
+      }
+      showToast('✅ 找对了！'+nameOf(i),'good',1900);
+      if(fill&&N)fill.style.width=((cur+1)/N*100)+'%';
+      sync();
+    },
+    onWrong:function(i){
+      lastWrong=i;
+      if(cfg.showWrongName)showToast('❌ 你点的是 '+nameOf(i),'bad name',3200);
+      else showToast('❌ 不对，再试试','bad',1900);
+      sync();
+    },
+    sync:sync,
+    onReset:function(){
+      qSkipped=0;awaitingNext=false;lastWrong=-1;
+      if(nextBtn)nextBtn.classList.remove('show');
+      if(toast)toast.classList.remove('show');
+      /* 题数：默认全部不动；10 / 20 时截取洗好的顺序并同步分母 */
+      try{
+        if(cfg.roundN && order.length>cfg.roundN){
+          order=shuffle(order).slice(0,cfg.roundN);
+          N=order.length;
+        }else{
+          N=M.cities.length;
+        }
+        var tot=document.getElementById('total');if(tot)tot.textContent=String(N);
+      }catch(e){}
+      sync();
+    },
+    skip:skip,advance:advance,openSettings:openSettings,closeSettings:closeSettings,
+    state:function(){
+      var tid=-1;try{tid=order[cur];}catch(e){}
+      return {cur:cur,n:N,errors:errors,skipped:qSkipped,targetId:tid,
+        awaitingNext:awaitingNext,locked:locked,cfg:Object.assign({},cfg),
+        lastWrong:lastWrong};
+    }
+  };
+  /* 首次加载题数截取：主脚本的 reset() 早于本层执行 */
+  setTimeout(function(){
+    try{ if(cfg.roundN && N>cfg.roundN) reset(); }catch(e){}
+  },0);
+  window.__quiz=api;
+
+  if(document.readyState==='loading')
+    document.addEventListener('DOMContentLoaded',build,{once:true});
+  else build();
+})();
+/* QUIZ_JS_END */
+</script>
+<script id="mqSkinJS">
+/* ===== 四套主题皮肤：全局共享、跨页/跨标签页/iframe 同步 ===== */
+(function(){
+  var K='mapQuizAll.skin.v1', DEF='4', NAMES=['克制','杂志','游戏','玻璃'];
+  function get(){try{var v=localStorage.getItem(K);return (v==='1'||v==='2'||v==='3'||v==='4')?v:DEF}catch(e){return DEF}}
+  function apply(k,fromMsg){
+    document.documentElement.setAttribute('data-skin',k);
+    try{localStorage.setItem(K,k)}catch(e){}
+    var m=document.getElementById('skMask');
+    if(m)m.querySelectorAll('.sk-opt').forEach(function(b){b.classList.toggle('on',b.dataset.skin===k)});
+    // 同步到内嵌 iframe（单文件 srcdoc / 站点 mapdrill）
+    if(!fromMsg)try{
+      document.querySelectorAll('iframe').forEach(function(f){
+        try{f.contentWindow.postMessage({mqSkin:k},'*')}catch(e){}});
+    }catch(e){}
+    try{if(window.parent&&window.parent!==window)window.parent.postMessage({mqSkinAck:k},'*')}catch(e){}
+  }
+  function open(){var m=document.getElementById('skMask');if(m)m.classList.add('on')}
+  function close(){var m=document.getElementById('skMask');if(m)m.classList.remove('on')}
+  apply(get());
+  document.addEventListener('click',function(e){
+    /* WINMENU_SKIN_BRANCH */
+    var wm=e.target.closest&&e.target.closest('#winmenu');
+    if(wm){
+      e.preventDefault();e.stopPropagation();
+      var win=document.getElementById('win');if(win)win.classList.remove('show');
+      if(window.MQ&&window.MQ.open){try{window.MQ.open();return}catch(x){}}
+      var qh=document.querySelector('#uiQuickMenu .qm-home');
+      if(qh){
+        if(qh.tagName==='A'&&qh.getAttribute('href')){location.href=qh.getAttribute('href');return}
+        try{qh.click();return}catch(x){}
+      }
+      var hb=document.getElementById('homebtn');
+      if(hb&&hb.tagName==='A'&&hb.getAttribute('href'))location.href=hb.getAttribute('href');
+      return;
+    }
+
+    var t=e.target.closest&&e.target.closest('[data-skin-open]');if(t){e.preventDefault();open();return}
+    var o=e.target.closest&&e.target.closest('.sk-opt');if(o){apply(o.dataset.skin);return}
+    if(e.target.id==='skMask'){close();return}
+  });
+  document.addEventListener('keydown',function(e){if(e.key==='Escape')close()});
+  window.addEventListener('storage',function(e){if(e.key===K)apply(get(),true)});
+  window.addEventListener('message',function(e){
+    var d=e.data;
+    if(d&&d.mqSkin){apply(d.mqSkin,true)}
+    if(d&&d.mqSkinAck){apply(get(),true)}
+  });
+  window.MQSKIN={get:get,set:apply,open:open,close:close,names:NAMES};
+})();
+</script>
+</body>
+</html>
