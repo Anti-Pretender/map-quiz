@@ -1554,6 +1554,7 @@ html[data-skin] .wincard .emoji svg{width:34px;height:34px;fill:none;stroke:curr
 
 </style>
 <!-- GAME_UI_04_END -->
+<!-- PAGE_LOAD_BAR_START --><script src="loadbar.js"></script><!-- PAGE_LOAD_BAR_END -->
 </head>
 <body>
 <!-- SKIN_LAYER_V1_START --><svg width="0" height="0" style="position:absolute;display:none" aria-hidden="true"><defs>
@@ -2085,15 +2086,56 @@ let mqTierLoading = {}, mqTierRetry = {};
 function mqLoadGeoTier(t){
   if(mqTierLoading[t]) return; mqTierLoading[t] = true;
   var n = mqTierRetry[t] || 0;
+  var taskId = 'geo' + t;
+  var expected = t === 1 ? 2303693 : 4623178;
+  if(window.MQProgress) MQProgress.beginTask(taskId, {label:'加载精细地图', weight: t === 1 ? 1 : 2});
   function start(){
-    var sc = document.createElement('script');
-    sc.src = 'geo/ccounty-t' + t + '.js' + (n ? '?r=' + n : '');
-    sc.onerror = function(){
+    var url = 'geo/ccounty-t' + t + '.js' + (n ? '?r=' + n : '');
+    var settled = false;
+    function fail(){
+      if(settled) return; settled = true;
       n++; mqTierRetry[t] = n;
-      if(n <= 2) setTimeout(start, 700 * n);
-      else mqTierLoading[t] = false;
-    };
-    document.head.appendChild(sc);
+      if(n <= 2){
+        if(window.MQProgress) MQProgress.updateTask(taskId, 0.03);
+        setTimeout(start, 700 * n);
+      } else {
+        mqTierLoading[t] = false;
+        if(window.MQProgress) MQProgress.endTask(taskId, false);
+      }
+    }
+    if(window.fetch && window.ReadableStream && window.TextDecoder){
+      fetch(url, {cache: n ? 'reload' : 'default'}).then(function(res){
+        if(!res.ok) throw new Error('http ' + res.status);
+        if(!res.body || !res.body.getReader) return res.text();
+        var reader = res.body.getReader(), dec = new TextDecoder('utf-8'), parts = [], loaded = 0;
+        function pump(){
+          return reader.read().then(function(r){
+            if(r.done){ parts.push(dec.decode()); return parts.join(''); }
+            loaded += r.value ? r.value.byteLength : 0;
+            parts.push(dec.decode(r.value, {stream:true}));
+            if(window.MQProgress) MQProgress.updateTask(taskId, Math.min(0.94, 0.03 + 0.91 * loaded / expected));
+            return pump();
+          });
+        }
+        return pump();
+      }).then(function(code){
+        if(settled) return;
+        if(window.MQProgress) MQProgress.updateTask(taskId, 0.96);
+        var sc = document.createElement('script');
+        sc.textContent = code;
+        try { document.head.appendChild(sc); } catch(e) { fail(); return; }
+        // 若脚本没有回调 __MQ_TIER_PUSH，不让进度条永久悬着
+        setTimeout(function(){
+          if(mqTierLoading[t]){ mqTierLoading[t] = false; if(window.MQProgress) MQProgress.endTask(taskId, false); }
+        }, 5000);
+      }).catch(fail);
+    } else {
+      var sc = document.createElement('script');
+      sc.src = url;
+      sc.onload = function(){ settled = true; };
+      sc.onerror = fail;
+      document.head.appendChild(sc);
+    }
   }
   start();
 }
@@ -2103,7 +2145,9 @@ window.__MQ_TIER_PUSH = function(t, geoms, outline){
     c.lod[t]=geoms[i]||''; if(t===2)c.d=c.lod[2];
   }
   if(M.outlineLod){ M.outlineLod[t]=outline||''; if(t===2)M.outline=outline||M.outline; }
-  mqTierLoading[t]=false; mqGeomTier=-1; applyLOD();
+  mqTierLoading[t]=false;
+  if(window.MQProgress) MQProgress.endTask('geo' + t, true);
+  mqGeomTier=-1; applyLOD();
 };
 function setVB(){ svg.setAttribute('viewBox', vb.x+' '+vb.y+' '+vb.w+' '+vb.h); applyLOD(); }
 function mqLodZoom(){
