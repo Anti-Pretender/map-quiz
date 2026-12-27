@@ -210,3 +210,64 @@
   show();
   tickRaf = requestAnimationFrame(tick);
 })();
+
+/* 最近一次跳过：橙色 + 缓慢呼吸发光，方便在上一个刚跳过的地方定位；
+   下一题答对或再次跳过时，取消上一条的发光，恢复普通黄色已跳过标记。 */
+(function(){
+  if (window.__mqSkipLatestInit) return;
+  window.__mqSkipLatestInit = true;
+  var doc = document;
+  var css = ''
+    + 'html .hit.skip-latest,html[data-theme] .hit.skip-latest,html[data-skin] .hit.skip-latest{'
+    + 'fill:#ff9f43!important;stroke:#ff6a00!important;stroke-width:4.8px!important;opacity:1!important;'
+    + 'filter:drop-shadow(0 0 4px rgba(255,122,24,.9)) drop-shadow(0 0 10px rgba(255,170,70,.7));'
+    + 'animation:mqSkipPulse 1.65s ease-in-out infinite!important}'
+    + 'html[data-theme="dark"] .hit.skip-latest,html[data-theme="dark"][data-skin] .hit.skip-latest{'
+    + 'fill:#c9641b!important;stroke:#ffc46b!important;'
+    + 'filter:drop-shadow(0 0 5px rgba(255,140,40,.95)) drop-shadow(0 0 15px rgba(255,180,80,.8));'
+    + 'animation:mqSkipPulse 1.65s ease-in-out infinite!important}'
+    + '@keyframes mqSkipPulse{'
+    + '0%,100%{filter:drop-shadow(0 0 3px rgba(255,122,24,.7)) drop-shadow(0 0 7px rgba(255,160,60,.4))}'
+    + '50%{filter:drop-shadow(0 0 8px rgba(255,122,24,1)) drop-shadow(0 0 20px rgba(255,180,80,.95))}}'
+    + '@media (prefers-reduced-motion:reduce){html .hit.skip-latest,html[data-theme="dark"] .hit.skip-latest,html[data-skin] .hit.skip-latest{animation:none!important}}';
+  function inject(){
+    if (doc.getElementById('mqSkipLatestCss')) return;
+    var st = doc.createElement('style'); st.id = 'mqSkipLatestCss'; st.textContent = css;
+    (doc.head || doc.documentElement).appendChild(st);
+  }
+  inject();
+  var last = null;
+  function clearLatest(){
+    if (!last) return;
+    try { last.classList.remove('skip-latest'); } catch(e){}
+    last = null;
+  }
+  function setLatest(el){
+    if (last === el) return;
+    clearLatest();
+    last = el;
+    try { el.classList.add('skip-latest'); } catch(e){}
+  }
+  function handle(muts){
+    for (var i=0;i<muts.length;i++){
+      var m = muts[i], el = m.target;
+      if (!el || el.nodeType !== 1 || !el.classList || !el.classList.contains('hit')) continue;
+      var old = (m.oldValue || '').split(/\s+/);
+      var hadSkip = old.indexOf('skipped') >= 0, hasSkip = el.classList.contains('skipped');
+      var hadDone = old.indexOf('done') >= 0, hasDone = el.classList.contains('done');
+      if (hasSkip && !hadSkip) setLatest(el);
+      else if (!hasSkip && hadSkip) { if (last === el) clearLatest(); }
+      if (hasDone && !hadDone) clearLatest();
+    }
+  }
+  function start(){
+    inject();
+    if (!window.MutationObserver) return;
+    var mo = new MutationObserver(handle);
+    mo.observe(doc.documentElement, {
+      subtree: true, attributes: true, attributeFilter: ['class'], attributeOldValue: true
+    });
+  }
+  if (doc.documentElement) start();
+  else doc.addEventListener('DOMContentLoaded', start, { once: true });
+})();
