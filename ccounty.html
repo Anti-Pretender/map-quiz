@@ -2128,8 +2128,8 @@ function mqLoadGeoTier(t){
   if(mqTierLoading[t]) return; mqTierLoading[t] = true;
   var n = mqTierRetry[t] || 0;
   var taskId = 'geo' + t;
-  var expected = t === 1 ? 2303693 : 4623178;
-  if(window.MQProgress) MQProgress.beginTask(taskId, {label:'加载精细地图', weight: t === 1 ? 1 : 2});
+  var expected = t === 1 ? 2303693 : t === 2 ? 4623178 : 7452527;
+  if(window.MQProgress) MQProgress.beginTask(taskId, {label:'加载精细地图', weight: t === 1 ? 1 : t === 2 ? 2 : 4});
   function start(){
     var url = 'geo/ccounty-t' + t + '.js' + (n ? '?r=' + n : '');
     var settled = false;
@@ -2183,9 +2183,9 @@ function mqLoadGeoTier(t){
 window.__MQ_TIER_PUSH = function(t, geoms, outline){
   for(var i=0;i<M.cities.length;i++){
     var c=M.cities[i]; if(!c.lod)c.lod=[];
-    c.lod[t]=geoms[i]||''; if(t===2)c.d=c.lod[2];
+    c.lod[t]=geoms[i]||'';
   }
-  if(M.outlineLod){ M.outlineLod[t]=outline||''; if(t===2)M.outline=outline||M.outline; }
+  if(M.outlineLod){ M.outlineLod[t]=outline||''; if(t>=2 && outline) M.outline=outline; }
   mqTierLoading[t]=false;
   if(window.MQProgress) MQProgress.endTask('geo' + t, true);
   mqGeomTier=-1; applyLOD();
@@ -2199,8 +2199,9 @@ function mqLodZoom(){
   return z * drawW / 1000;
 }
 function mqLodTier(){
-  const z = mqLodZoom(), fz = (M.lod && M.lod.fullZ) || 6;
-  return z < 1.8 ? 0 : z < 4 ? 1 : z < fz ? 2 : 3;
+  const z = mqLodZoom();
+  // 区县图共 4 档：0 概览 / 1 清晰 / 2 精细 / 3 原始全精度（放大到约 9× 后懒加载）
+  return z < 1.8 ? 0 : z < 4 ? 1 : z < 8 ? 2 : 3;
 }
 function mqApplyGeomTier(t){
   if(t === mqGeomTier) return;
@@ -2209,17 +2210,20 @@ function mqApplyGeomTier(t){
   for(let i=0;i<M.cities.length;i++){
     const c=M.cities[i], h=hitEls[i]; if(!h) continue;
     let d;
-    if(c.lod && t < 3 && t < c.lod.length){
+    if(c.lod && t < c.lod.length && c.lod[t]){
       d = D(c.lod[t]);
     }else{
-      if(!mqBaseD[i]) mqBaseD[i] = D(c.d);
+      let src = c.d;
+      if(!src && c.lod && c.lod.length) src = c.lod[c.lod.length - 1];
+      if(!mqBaseD[i]) mqBaseD[i] = D(src || '');
       d = mqBaseD[i];
     }
     h.setAttribute('d', d);
   }
   if(outlineEl){
     let od;
-    if(M.outlineLod && t < 3 && t < M.outlineLod.length) od = D(M.outlineLod[t]);
+    if(M.outlineLod && t < M.outlineLod.length && M.outlineLod[t]) od = D(M.outlineLod[t]);
+    else if(M.outlineLod && M.outlineLod.length && M.outlineLod[M.outlineLod.length - 1]) od = D(M.outlineLod[M.outlineLod.length - 1]);
     else od = D(M.outline || '');
     if(od) outlineEl.setAttribute('d', od);
   }
@@ -2326,7 +2330,7 @@ let gestureEndAt = 0;             // 手势结束后短时间内吞掉浏览器�
 let wasGesture = false;           // 本次按压是否发生过双指手势
 let gpuRAF = 0, gpuState = null, bake = null;
 
-function clampW(w){ return Math.max(M.vb.w*0.04, Math.min(M.vb.w*2.0, w)); }
+function clampW(w){ return Math.max(M.vb.w*0.01, Math.min(M.vb.w*2.0, w)); }
 /* preserveAspectRatio="xMidYMid meet"：viewBox 等比缩放并居中留白，
    x / y 共用同一个 px-per-unit。绝不能分别用 vb.w/clientWidth 与
    vb.h/clientHeight 换算 —— 竖屏下元素高度有大片留白，两者可差一倍，
