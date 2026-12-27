@@ -1131,13 +1131,58 @@ $('zout').onclick=$('zout2').onclick=()=>zoom(1.28);
 $('zreset').onclick=$('zreset2').onclick=()=>animateVB(levelHome());
 $('reset').onclick=()=>backTo(1);
 svg.addEventListener('wheel',e=>{e.preventDefault();zoom(e.deltaY>0?1.12:.89)},{passive:false});
-svg.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,v:{...S.vb},moved:false};
-  suppressClick=false;svg.classList.add('drag');svg.setPointerCapture(e.pointerId)});
-svg.addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+/* ---------- 手机双指捏合缩放 + 单指拖动 ---------- */
+const mqPtrs=new Map();let mqPinch=null;
+function mqTwoPts(){const it=mqPtrs.values();const a=it.next().value,b=it.next().value;return (a&&b)?[a,b]:null;}
+function mqMapPt(x,y,inv){const p=svg.createSVGPoint();p.x=x;p.y=y;return p.matrixTransform(inv);}
+function mqStartPinch(){
+  const two=mqTwoPts();if(!two)return;const m=svg.getScreenCTM();if(!m){mqPinch=null;return;}
+  const inv=m.inverse(),a=two[0],b=two[1],cx=(a.x+b.x)/2,cy=(a.y+b.y)/2,q0=mqMapPt(cx,cy,inv);
+  mqPinch={dist0:Math.hypot(a.x-b.x,a.y-b.y)||1,vb0:{...S.vb},inv0:inv,qx0:q0.x,qy0:q0.y};
+  drag=null;svg.classList.remove('drag');suppressClick=true;hideTip();
+}
+function mqMovePinch(){
+  if(!mqPinch)return;const two=mqTwoPts();if(!two)return;
+  const a=two[0],b=two[1],dist=Math.hypot(a.x-b.x,a.y-b.y)||1;
+  const mx=(a.x+b.x)/2,my=(a.y+b.y)/2,q=mqMapPt(mx,my,mqPinch.inv0);
+  const base=levelHome().w||1;
+  const nw=Math.max(base*0.06,Math.min(base*2.2,mqPinch.vb0.w*(mqPinch.dist0/dist)));
+  const K=nw/mqPinch.vb0.w,nh=nw*(mqPinch.vb0.h/mqPinch.vb0.w);
+  setVB({x:mqPinch.qx0-(q.x-mqPinch.vb0.x)*K,y:mqPinch.qy0-(q.y-mqPinch.vb0.y)*K,w:nw,h:nh});
+}
+function mqEndPointer(e){
+  if(!mqPtrs.has(e.pointerId))return;
+  mqPtrs.delete(e.pointerId);
+  try{svg.releasePointerCapture(e.pointerId)}catch(_){}
+  if(mqPtrs.size===1){
+    const p=mqPtrs.values().next().value;mqPinch=null;
+    drag={x:p.x,y:p.y,v:{...S.vb},moved:true};suppressClick=true;svg.classList.add('drag');
+  }else if(mqPtrs.size===0){mqPinch=null;drag=null;svg.classList.remove('drag');}
+}
+svg.addEventListener('pointerdown',e=>{
+  if(e.pointerType==='mouse'&&e.button!==0)return;
+  mqPtrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  try{svg.setPointerCapture(e.pointerId)}catch(_){}
+  if(mqPtrs.size===1){
+    drag={x:e.clientX,y:e.clientY,v:{...S.vb},moved:false};
+    suppressClick=false;svg.classList.add('drag');mqPinch=null;
+  }else if(mqPtrs.size===2){mqStartPinch();}
+  else{drag=null;mqPinch=null;suppressClick=true;hideTip();}
+});
+svg.addEventListener('pointermove',e=>{
+  if(mqPtrs.has(e.pointerId)){const p=mqPtrs.get(e.pointerId);p.x=e.clientX;p.y=e.clientY;}
+  if(mqPtrs.size>=2){mqMovePinch();return;}
+  if(!drag)return;
+  const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
   if(Math.abs(dx)+Math.abs(dy)>4){drag.moved=true;suppressClick=true;}
   const r=svg.getBoundingClientRect(),sx=drag.v.w/r.width,sy=drag.v.h/r.height;
-  setVB({x:drag.v.x-dx*sx,y:drag.v.y-dy*sy,w:drag.v.w,h:drag.v.h})});
-svg.addEventListener('pointerup',()=>{drag=null;svg.classList.remove('drag')});
+  setVB({x:drag.v.x-dx*sx,y:drag.v.y-dy*sy,w:drag.v.w,h:drag.v.h});
+});
+svg.addEventListener('pointerup',mqEndPointer);
+svg.addEventListener('pointercancel',mqEndPointer);
+svg.addEventListener('lostpointercapture',e=>{if(mqPtrs.has(e.pointerId))mqEndPointer(e);});
+['gesturestart','gesturechange','gestureend'].forEach(t=>
+  svg.addEventListener(t,e=>e.preventDefault(),{passive:false}));
 svg.addEventListener('dblclick',()=>animateVB(levelHome()));
 window.addEventListener('resize',()=>{if(S.vb)setVB({...S.vb});});
 function syncTheme(){
