@@ -12,18 +12,38 @@ permissions:
 jobs:
   apply:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 1
-      - name: Download and unzip update
+      - name: Download compact UI 04 delta patch
         run: |
-          curl -L --fail --retry 5 --retry-delay 3 -o /tmp/update.zip "https://aka.doubaocdn.com/s/TeqrtSTUSQ"
-          unzip -o /tmp/update.zip -d .
+          curl -L --fail --retry 3 --retry-delay 2 --max-time 90 -o /tmp/ui04.patch.gz "https://aka.doubaocdn.com/s/SVEe6vOVVl"
+          ls -lh /tmp/ui04.patch.gz
+      - name: Apply delta patch
+        run: |
+          python3 - <<'PY'
+          import gzip, pickle, hashlib, os
+          with gzip.open('/tmp/ui04.patch.gz','rb') as f: data=pickle.load(f)
+          files=data['files']
+          for rel,info in files.items():
+              old=open(rel,'rb').read()
+              if hashlib.sha256(old).hexdigest()!=info['old_sha']:
+                  raise SystemExit(f'old hash mismatch: {rel}')
+              out=bytearray()
+              for off,val in info['ops']:
+                  if off is None: out.extend(val)
+                  else: out.extend(old[off:off+val])
+              if hashlib.sha256(out).hexdigest()!=info['new_sha']:
+                  raise SystemExit(f'new hash mismatch: {rel}')
+              open(rel,'wb').write(out)
+          print('patched',len(files),'files')
+          PY
       - name: Commit and push
         run: |
           git config user.name "github-actions[bot]"
-          git config user.email "418982982+github-actions[bot]@users.noreply.github.com"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
           git commit -m "Restore home entries and unify 04 UI across game, records and mapdrill" || exit 0
           git push
