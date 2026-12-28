@@ -219,16 +219,19 @@
   var doc = document;
   var css = ''
     + 'html .hit.skip-latest,html[data-theme] .hit.skip-latest,html[data-skin] .hit.skip-latest{'
-    + 'fill:#ff9f43!important;stroke:#ff6a00!important;stroke-width:4.8px!important;opacity:1!important;'
-    + 'filter:drop-shadow(0 0 4px rgba(255,122,24,.9)) drop-shadow(0 0 10px rgba(255,170,70,.7));'
-    + 'animation:mqSkipPulse 1.65s ease-in-out infinite!important}'
+    + 'fill:#ffc266;stroke:#ff7a14;stroke-width:4.8px!important;opacity:1!important;'
+    + 'filter:drop-shadow(0 0 4px rgba(255,122,24,.85)) drop-shadow(0 0 10px rgba(255,170,70,.55));'
+    + 'animation:mqSkipPulse 2.2s ease-in-out infinite!important}'
     + 'html[data-theme="dark"] .hit.skip-latest,html[data-theme="dark"][data-skin] .hit.skip-latest{'
-    + 'fill:#c9641b!important;stroke:#ffc46b!important;'
-    + 'filter:drop-shadow(0 0 5px rgba(255,140,40,.95)) drop-shadow(0 0 15px rgba(255,180,80,.8));'
-    + 'animation:mqSkipPulse 1.65s ease-in-out infinite!important}'
+    + 'fill:#a8591e;stroke:#ffc46b;'
+    + 'filter:drop-shadow(0 0 4px rgba(255,140,40,.85)) drop-shadow(0 0 10px rgba(255,180,80,.55));'
+    + 'animation:mqSkipPulseDark 2.2s ease-in-out infinite!important}'
     + '@keyframes mqSkipPulse{'
-    + '0%,100%{filter:drop-shadow(0 0 3px rgba(255,122,24,.7)) drop-shadow(0 0 7px rgba(255,160,60,.4))}'
-    + '50%{filter:drop-shadow(0 0 8px rgba(255,122,24,1)) drop-shadow(0 0 20px rgba(255,180,80,.95))}}'
+    + '0%,100%{fill:#ffdcad;stroke:#ffa347;filter:drop-shadow(0 0 3px rgba(255,122,24,.45)) drop-shadow(0 0 7px rgba(255,160,60,.25))}'
+    + '50%{fill:#ff8a1f;stroke:#ff5e00;filter:drop-shadow(0 0 8px rgba(255,122,24,1)) drop-shadow(0 0 20px rgba(255,180,80,.9))}}'
+    + '@keyframes mqSkipPulseDark{'
+    + '0%,100%{fill:#6e4718;stroke:#e9b96a;filter:drop-shadow(0 0 3px rgba(255,140,40,.45)) drop-shadow(0 0 7px rgba(255,180,80,.25))}'
+    + '50%{fill:#c26a1f;stroke:#ffd889;filter:drop-shadow(0 0 8px rgba(255,140,40,1)) drop-shadow(0 0 20px rgba(255,180,80,.85))}}'
     + '@media (prefers-reduced-motion:reduce){html .hit.skip-latest,html[data-theme="dark"] .hit.skip-latest,html[data-skin] .hit.skip-latest{animation:none!important}}';
   function inject(){
     if (doc.getElementById('mqSkipLatestCss')) return;
@@ -270,4 +273,55 @@
   }
   if (doc.documentElement) start();
   else doc.addEventListener('DOMContentLoaded', start, { once: true });
+})();
+
+/* 全站导航口径：开始页是 index.html / start.html，菜单页是 menu.html（选择地图） */
+(function(){
+  if (window.__mqMenuNavFix) return;
+  window.__mqMenuNavFix = true;
+  var doc = document;
+  function isStartHref(h){ return /(^|\/)index\.html(?:[?#].*)?$/.test(h || ''); }
+  function fixHref(el){
+    if (!el || !el.getAttribute) return;
+    var h = el.getAttribute('href');
+    if (h && isStartHref(h)) el.setAttribute('href', 'menu.html');
+  }
+  function fixAll(){
+    try {
+      var hb = doc.getElementById('homebtn');
+      if (hb && hb.tagName === 'A') fixHref(hb);
+      var qs = doc.querySelectorAll('.qm-home');
+      for (var i = 0; i < qs.length; i++) fixHref(qs[i]);
+    } catch(e){}
+  }
+  doc.addEventListener('click', function(e){
+    var t = e.target;
+    if (!t || !t.closest) return;
+    var wm = t.closest('#winmenu');
+    if (wm){
+      if (window.MQ && window.MQ.open) return;
+      e.preventDefault(); e.stopPropagation();
+      if (e.stopImmediatePropagation) e.stopImmediatePropagation();
+      location.href = 'menu.html';
+      return;
+    }
+    var a = t.closest('a#homebtn, a.qm-home');
+    if (a){
+      var h = a.getAttribute('href');
+      if (isStartHref(h)){
+        e.preventDefault(); e.stopPropagation();
+        if (e.stopImmediatePropagation) e.stopImmediatePropagation();
+        location.href = 'menu.html';
+      }
+    }
+  }, true);
+  if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', fixAll, { once: true });
+  else fixAll();
+  if (window.MutationObserver && doc.documentElement){
+    try {
+      new MutationObserver(fixAll).observe(doc.documentElement, {
+        subtree: true, childList: true, attributes: true, attributeFilter: ['href']
+      });
+    } catch(e){}
+  }
 })();
