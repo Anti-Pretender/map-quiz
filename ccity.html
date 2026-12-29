@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="zh-CN">
 <head>
+<script>/* MQ_ENCLAVE_FIX_V1 */window.__MQ_NEST__={"ccity":[[10,0],[13,17],[27,29],[34,37],[36,44],[54,62],[66,59],[89,88],[94,95],[101,172],[103,79],[105,99],[111,114],[111,115],[129,120],[131,140],[132,130],[136,132],[148,149],[150,151],[161,155],[171,182],[176,178],[184,182],[186,179],[195,199],[196,210],[197,215],[199,210],[200,206],[203,191],[203,201],[205,191],[229,244],[232,252],[234,239],[235,239],[236,239],[236,246],[237,246],[246,229],[248,247],[257,255],[258,257],[262,266],[278,279],[290,288],[297,295],[301,299]]};</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>中国 333 个地级行政区找图挑战</title>
@@ -2408,27 +2409,140 @@ function mqIsLitHit(el){
    - 高亮态在上层按到达顺序追加（后追加的最高，最后画的盖住邻区）
    - 取消高亮/重置后移回 #hits，恢复正常图层顺序
    - armedEl 始终在 #top 最底（firstChild），不压住高亮，也不被 #hits 里的邻区压住 */
+
+var mqNestDepth = [];
+var mqRingCache = (typeof WeakMap !== 'undefined') ? new WeakMap() : null;
+function mqIsLitHit(el){
+  return !!(el && el.classList && (el.classList.contains('done') || el.classList.contains('miss') || el.classList.contains('skipped')));
+}
+function mqInitNest(){
+  var pairs = (window.__MQ_NEST__ && window.__MQ_NEST__[mode]) || [];
+  var n = (typeof M !== 'undefined' && M && M.cities) ? M.cities.length : 0;
+  var d = new Array(n);
+  for(var i=0;i<n;i++) d[i]=0;
+  for(var it=0; it<8; it++){
+    var ch=false;
+    for(var k=0;k<pairs.length;k++){
+      var a=pairs[k][0], b=pairs[k][1];
+      if(a>=0 && b>=0 && a<n && b<n && d[b] < d[a]+1){ d[b]=d[a]+1; ch=true; }
+    }
+    if(!ch) break;
+  }
+  mqNestDepth = d;
+}
+function mqLocalRingArea(el, q){
+  if(!el) return Infinity;
+  var d = el.getAttribute('d') || '';
+  var cache = mqRingCache ? mqRingCache.get(el) : null;
+  if(!cache || cache.d !== d){
+    var rings = [];
+    var segs = d.split('Z');
+    for(var s=0;s<segs.length;s++){
+      var nums = segs[s].match(/-?\d*\.?\d+/g);
+      if(!nums || nums.length < 6) continue;
+      var x = +nums[0], y = +nums[1], pts = [[x,y]];
+      var minx=x, maxx=x, miny=y, maxy=y;
+      for(var k=2; k+1<nums.length; k+=2){
+        x += +nums[k]; y += +nums[k+1];
+        pts.push([x,y]);
+        if(x<minx)minx=x; if(x>maxx)maxx=x;
+        if(y<miny)miny=y; if(y>maxy)maxy=y;
+      }
+      var area = 0;
+      for(var a=0,b=pts.length-1; a<pts.length; b=a++){
+        area += pts[b][0]*pts[a][1] - pts[a][0]*pts[b][1];
+      }
+      area = Math.abs(area) * 0.5;
+      rings.push({pts:pts, bb:[minx,miny,maxx,maxy], area:area});
+    }
+    cache = {d:d, rings:rings};
+    if(mqRingCache) mqRingCache.set(el, cache);
+  }
+  var best = Infinity;
+  for(var r=0;r<cache.rings.length;r++){
+    var rg = cache.rings[r], bb = rg.bb;
+    if(q.x < bb[0] || q.x > bb[2] || q.y < bb[1] || q.y > bb[3]) continue;
+    var p = rg.pts, inside = false;
+    for(var i=0,j=p.length-1; i<p.length; j=i++){
+      var xi=p[i][0], yi=p[i][1], xj=p[j][0], yj=p[j][1];
+      if(((yi>q.y)!==(yj>q.y)) && (q.x < (xj-xi)*(q.y-yi)/(yj-yi)+xi)) inside = !inside;
+    }
+    if(inside && rg.area < best) best = rg.area;
+  }
+  return best;
+}
+function mqPickBest(list, q){
+  if(!list || !list.length) return undefined;
+  if(list.length === 1) return list[0];
+  var maxD = -1, i;
+  for(i=0;i<list.length;i++){
+    var d = mqNestDepth[list[i]] || 0;
+    if(d > maxD) maxD = d;
+  }
+  var top = [];
+  for(i=0;i<list.length;i++) if((mqNestDepth[list[i]] || 0) === maxD) top.push(list[i]);
+  if(top.length === 1) return top[0];
+  var best = top[0], bestA = mqLocalRingArea(hitEls[best], q);
+  for(i=1;i<top.length;i++){
+    var a = mqLocalRingArea(hitEls[top[i]], q);
+    if(a < bestA){ bestA = a; best = top[i]; }
+  }
+  return best;
+}
+function mqLayerKey(el){
+  var idx = (el && el.dataset && el.dataset.i !== undefined) ? +el.dataset.i : -1;
+  return [mqNestDepth[idx] || 0, mqIsLitHit(el) ? 1 : 0, idx];
+}
+function mqLayerCmp(a, b){
+  if(a[0] !== b[0]) return a[0] - b[0];
+  if(a[1] !== b[1]) return a[1] - b[1];
+  return a[2] - b[2];
+}
+function mqReorderAll(){
+  if(!hitEls || !hitEls.length || !hitsG) return;
+  var arr = hitEls.slice().sort(function(a,b){ return mqLayerCmp(mqLayerKey(a), mqLayerKey(b)); });
+  var frag = document.createDocumentFragment();
+  if(mqLandEl) frag.appendChild(mqLandEl);
+  for(var i=0;i<arr.length;i++) frag.appendChild(arr[i]);
+  if(armedEl && armedEl.parentNode === hitsG) frag.appendChild(armedEl);
+  hitsG.appendChild(frag);
+}
+function mqAfterHighlightChange(el){
+  if(!el || !el.parentNode || el.parentNode !== hitsG) return;
+  var key = mqLayerKey(el), ref = null;
+  for(var n=hitsG.firstChild; n; n=n.nextSibling){
+    if(n === el) continue;
+    if(n === armedEl){ ref = n; break; }
+    if(!n.dataset || n.dataset.i === undefined) continue;
+    if(mqLayerCmp(key, mqLayerKey(n)) < 0){ ref = n; break; }
+  }
+  if(ref) hitsG.insertBefore(el, ref);
+  else if(armedEl && armedEl.parentNode === hitsG) hitsG.insertBefore(el, armedEl);
+  else hitsG.appendChild(el);
+}
+
 function reorderTop(){
   if(!topG) return;
-  if(mqLandEl && mqLandEl.parentNode===hitsG && hitsG.firstChild!==mqLandEl)
-    hitsG.insertBefore(mqLandEl, hitsG.firstChild);
-  for(var k=0;k<hitEls.length;k++){
-    var el=hitEls[k];
+  var unlit = [], lit = [], i;
+  for(i=0;i<hitEls.length;i++){
+    var el = hitEls[i];
     if(!el) continue;
-    if(mqIsLitHit(el)){
-      if(el.parentNode!==topG) topG.appendChild(el);
-    }else if(el.parentNode!==hitsG){
-      hitsG.appendChild(el);
-    }
+    if(mqIsLitHit(el)) lit.push(el); else unlit.push(el);
   }
-  if(armedEl){
-    if(armedEl.parentNode!==topG) topG.appendChild(armedEl);
-    if(topG.firstChild!==armedEl) topG.insertBefore(armedEl, topG.firstChild);
-  }
+  var cmp = function(a,b){ return mqLayerCmp(mqLayerKey(a), mqLayerKey(b)); };
+  unlit.sort(cmp); lit.sort(cmp);
+  var frag = document.createDocumentFragment();
+  if(mqLandEl) frag.appendChild(mqLandEl);
+  for(i=0;i<unlit.length;i++) frag.appendChild(unlit[i]);
+  hitsG.appendChild(frag);
+  topG.textContent = '';
+  if(armedEl) topG.appendChild(armedEl);
+  for(i=0;i<lit.length;i++) topG.appendChild(lit[i]);
 }
 function mqAfterHighlightChange(el){
   reorderTop();
 }
+
 function buildMap(){
   hitsG.textContent = ''; linesG.textContent = ''; if(topG) topG.textContent = '';
   if(outlineEl){ outlineEl.remove(); outlineEl = null; }
@@ -2469,6 +2583,7 @@ function buildMap(){
     svg.insertBefore(provinceEl, linesG);
   }
   N = M.cities.length;
+  mqInitNest(); reorderTop();
   $('total').textContent = N;
   $('title').innerHTML = '<svg class="sk g-title-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#sk-map"></use></svg><span class="g-title-tx">' + String(M.title).replace(/^🗺️\s*/, '') + '</span>';
   $('tip').innerHTML = M.tip + introSettingsHTML();
@@ -2886,14 +3001,13 @@ function reset(){
   question();
 }
 function resolveHit(e, i){
-  // 几何命中判定：bbox 预筛 + isPointInFill；置顶高亮层视觉最上层优先，同时保留 tiny/armed 规则。
+  // 几何命中判定：bbox 预筛 + isPointInFill；处理飞地/嵌地时优先嵌套更深的区域，
+  // 再比较包含点击点的最小局部环，同时保留 tiny/armed 规则。
   const m = svg.getScreenCTM();
   if(!m) return i;
   const p = svg.createSVGPoint();
   p.x = e.clientX; p.y = e.clientY;
   const q = p.matrixTransform(m.inverse());
-  // 先用数据里的 bbox 纯数值预筛（tiny 额外放宽以覆盖透明命中边），
-  // 再只对少数候选做真正的几何判定。
   const cand = [];
   const total = M.cities.length;
   for(let j=0;j<total;j++){
@@ -2906,34 +3020,29 @@ function resolveHit(e, i){
   const ans = order[cur];
   if(cand.indexOf(ans) < 0) cand.push(ans);   // 当前题永远保留判定资格
   const inFill = j => { try { return hitEls[j].isPointInFill(q); } catch(_){ return false; } };
-  // 1. 落在任何细小区域本体内部 → 以它为准（大区域可能覆盖港澳/中心城市）
-  for(const j of cand) if(M.cities[j].tiny && inFill(j)) return j;
-  // 2. 正问细小区域时，只有它自己的 armed 命中边会放大；命中它即算答对。
-  //    armedEl 在 #top 最底层，点上可能叠着已高亮区块，所以同时用 isPointInStroke 校验。
+  const inList = [];
+  for(const j of cand) if(inFill(j)) inList.push(j);
+  const bestAll = mqPickBest(inList, q);
   if(M.cities[ans].tiny && armedEl){
-    let inArmed = (i === ans) || inFill(ans);
+    let inArmed = (i === ans) || inFill(ans) || bestAll === ans;
     if(!inArmed){ try{ inArmed = armedEl.isPointInStroke(q); }catch(_){} }
     if(inArmed){
-      const sw = parseFloat(getComputedStyle(armedEl || hitEls[ans]).strokeWidth) || 0;
-      if(sw > 3) return ans;
-      let inOther = false;
-      for(const j of cand) if(!M.cities[j].tiny && j!==ans && inFill(j)){ inOther = true; break; }
-      if(!inOther) return ans;
+      let deeper = false;
+      if(bestAll !== undefined && bestAll !== ans && (mqNestDepth[bestAll]||0) > (mqNestDepth[ans]||0)) deeper = true;
+      if(!deeper && bestAll !== undefined && bestAll !== ans && !M.cities[bestAll].tiny){
+        const aBest = mqLocalRingArea(hitEls[bestAll], q);
+        const aAns = mqLocalRingArea(hitEls[ans], q);
+        if(aBest < aAns) deeper = true;
+      }
+      if(!deeper){
+        const sw = parseFloat(getComputedStyle(armedEl || hitEls[ans]).strokeWidth) || 0;
+        if(sw > 3) return ans;
+        if(bestAll === undefined || bestAll === ans || M.cities[bestAll].tiny) return ans;
+        return bestAll;
+      }
     }
   }
-  // 3. 视觉最上层优先：已高亮并移到 #top 的区块优先于普通邻区（按 DOM 顺序取最上层）
-  const lit = cand.filter(j => mqIsLitHit(hitEls[j]) && inFill(j));
-  if(lit.length){
-    lit.sort((a,b)=>{
-      const ea=hitEls[a], eb=hitEls[b];
-      if(ea===eb) return 0;
-      return (ea.compareDocumentPosition(eb) & Node.DOCUMENT_POSITION_FOLLOWING) ? -1 : 1;
-    });
-    return lit[lit.length-1];
-  }
-  // 4. 普通区域本体
-  for(const j of cand) if(!M.cities[j].tiny && inFill(j)) return j;
-  // 5. 兜底：用 DOM 实际命中的区域
+  if(bestAll !== undefined) return bestAll;
   return i;
 }
 // 点击统一挂在 svg 容器：高亮区块被移到 #top 后依然会冒泡到这里

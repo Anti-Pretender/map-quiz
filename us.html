@@ -2274,24 +2274,119 @@ function applyLOD(){
   s.setProperty('--olw', (1.30 - fade * 0.42).toFixed(2) + 'px');
   s.setProperty('--oop', (1 - fade).toFixed(3));
 }
-function mqAfterHighlightChange(el){
-  if(!el||!el.parentNode)return;
-  var pg=el.parentNode;
-  var lit=el.classList&&(el.classList.contains('done')||el.classList.contains('skipped')||el.classList.contains('miss'));
-  if(lit){
-    if(armedEl&&armedEl.parentNode===pg)pg.insertBefore(el,armedEl);
-    else pg.appendChild(el);
-    return;
-  }
-  var ref=null;
-  for(var n=pg.firstChild;n;n=n.nextSibling){
-    if(n===el)continue;
-    if(n===armedEl){ref=n;break;}
-    if(n.classList&&(n.classList.contains('done')||n.classList.contains('skipped')||n.classList.contains('miss'))){ref=n;break;}
-  }
-  if(ref)pg.insertBefore(el,ref);
-  else pg.appendChild(el);
+/* MQ_ENCLAVE_FIX_V1 */
+
+var mqNestDepth = [];
+var mqRingCache = (typeof WeakMap !== 'undefined') ? new WeakMap() : null;
+function mqIsLitHit(el){
+  return !!(el && el.classList && (el.classList.contains('done') || el.classList.contains('miss') || el.classList.contains('skipped')));
 }
+function mqInitNest(){
+  var pairs = (window.__MQ_NEST__ && window.__MQ_NEST__[mode]) || [];
+  var n = (typeof M !== 'undefined' && M && M.cities) ? M.cities.length : 0;
+  var d = new Array(n);
+  for(var i=0;i<n;i++) d[i]=0;
+  for(var it=0; it<8; it++){
+    var ch=false;
+    for(var k=0;k<pairs.length;k++){
+      var a=pairs[k][0], b=pairs[k][1];
+      if(a>=0 && b>=0 && a<n && b<n && d[b] < d[a]+1){ d[b]=d[a]+1; ch=true; }
+    }
+    if(!ch) break;
+  }
+  mqNestDepth = d;
+}
+function mqLocalRingArea(el, q){
+  if(!el) return Infinity;
+  var d = el.getAttribute('d') || '';
+  var cache = mqRingCache ? mqRingCache.get(el) : null;
+  if(!cache || cache.d !== d){
+    var rings = [];
+    var segs = d.split('Z');
+    for(var s=0;s<segs.length;s++){
+      var nums = segs[s].match(/-?\d*\.?\d+/g);
+      if(!nums || nums.length < 6) continue;
+      var x = +nums[0], y = +nums[1], pts = [[x,y]];
+      var minx=x, maxx=x, miny=y, maxy=y;
+      for(var k=2; k+1<nums.length; k+=2){
+        x += +nums[k]; y += +nums[k+1];
+        pts.push([x,y]);
+        if(x<minx)minx=x; if(x>maxx)maxx=x;
+        if(y<miny)miny=y; if(y>maxy)maxy=y;
+      }
+      var area = 0;
+      for(var a=0,b=pts.length-1; a<pts.length; b=a++){
+        area += pts[b][0]*pts[a][1] - pts[a][0]*pts[b][1];
+      }
+      area = Math.abs(area) * 0.5;
+      rings.push({pts:pts, bb:[minx,miny,maxx,maxy], area:area});
+    }
+    cache = {d:d, rings:rings};
+    if(mqRingCache) mqRingCache.set(el, cache);
+  }
+  var best = Infinity;
+  for(var r=0;r<cache.rings.length;r++){
+    var rg = cache.rings[r], bb = rg.bb;
+    if(q.x < bb[0] || q.x > bb[2] || q.y < bb[1] || q.y > bb[3]) continue;
+    var p = rg.pts, inside = false;
+    for(var i=0,j=p.length-1; i<p.length; j=i++){
+      var xi=p[i][0], yi=p[i][1], xj=p[j][0], yj=p[j][1];
+      if(((yi>q.y)!==(yj>q.y)) && (q.x < (xj-xi)*(q.y-yi)/(yj-yi)+xi)) inside = !inside;
+    }
+    if(inside && rg.area < best) best = rg.area;
+  }
+  return best;
+}
+function mqPickBest(list, q){
+  if(!list || !list.length) return undefined;
+  if(list.length === 1) return list[0];
+  var maxD = -1, i;
+  for(i=0;i<list.length;i++){
+    var d = mqNestDepth[list[i]] || 0;
+    if(d > maxD) maxD = d;
+  }
+  var top = [];
+  for(i=0;i<list.length;i++) if((mqNestDepth[list[i]] || 0) === maxD) top.push(list[i]);
+  if(top.length === 1) return top[0];
+  var best = top[0], bestA = mqLocalRingArea(hitEls[best], q);
+  for(i=1;i<top.length;i++){
+    var a = mqLocalRingArea(hitEls[top[i]], q);
+    if(a < bestA){ bestA = a; best = top[i]; }
+  }
+  return best;
+}
+function mqLayerKey(el){
+  var idx = (el && el.dataset && el.dataset.i !== undefined) ? +el.dataset.i : -1;
+  return [mqNestDepth[idx] || 0, mqIsLitHit(el) ? 1 : 0, idx];
+}
+function mqLayerCmp(a, b){
+  if(a[0] !== b[0]) return a[0] - b[0];
+  if(a[1] !== b[1]) return a[1] - b[1];
+  return a[2] - b[2];
+}
+function mqReorderAll(){
+  if(!hitEls || !hitEls.length || !hitsG) return;
+  var arr = hitEls.slice().sort(function(a,b){ return mqLayerCmp(mqLayerKey(a), mqLayerKey(b)); });
+  var frag = document.createDocumentFragment();
+  if(mqLandEl) frag.appendChild(mqLandEl);
+  for(var i=0;i<arr.length;i++) frag.appendChild(arr[i]);
+  if(armedEl && armedEl.parentNode === hitsG) frag.appendChild(armedEl);
+  hitsG.appendChild(frag);
+}
+function mqAfterHighlightChange(el){
+  if(!el || !el.parentNode || el.parentNode !== hitsG) return;
+  var key = mqLayerKey(el), ref = null;
+  for(var n=hitsG.firstChild; n; n=n.nextSibling){
+    if(n === el) continue;
+    if(n === armedEl){ ref = n; break; }
+    if(!n.dataset || n.dataset.i === undefined) continue;
+    if(mqLayerCmp(key, mqLayerKey(n)) < 0){ ref = n; break; }
+  }
+  if(ref) hitsG.insertBefore(el, ref);
+  else if(armedEl && armedEl.parentNode === hitsG) hitsG.insertBefore(el, armedEl);
+  else hitsG.appendChild(el);
+}
+
 function buildMap(){
   hitsG.textContent = ''; linesG.textContent = '';
   if(outlineEl){ outlineEl.remove(); outlineEl = null; }
@@ -2326,6 +2421,7 @@ function buildMap(){
     svg.insertBefore(outlineEl, linesG);
   }
   N = M.cities.length;
+  mqInitNest(); mqReorderAll();
   $('total').textContent = N;
   $('title').innerHTML = biT(M.title);
   $('tip').innerHTML = M.tip + introSettingsHTML();
@@ -2729,7 +2825,7 @@ function finish(){
 function reset(){
   order = shuffle(M.cities.map((_,i)=>i)); cur=0; errors=0; locked=false; t0=Date.now();
   hitEls.forEach(e=>e.classList.remove('done','miss','skipped'));
-  lineEls.forEach(e=>e.classList.remove('done','miss','skipped')); /* QUIZ_PATCH_RESETCLEAR */
+  lineEls.forEach(e=>e.classList.remove('done','miss','skipped')); /* QUIZ_PATCH_RESETCLEAR */ if(typeof mqReorderAll==='function') mqReorderAll();
   $('found').textContent='0'; $('err').textContent='0'; $('barfill').style.width='0%';
   $('win').classList.remove('show');
   clearFx(); if(window.__quiz) window.__quiz.onReset(); /* QUIZ_PATCH_RESETHOOK */
@@ -2737,16 +2833,13 @@ function reset(){
   question();
 }
 function resolveHit(e, i){
-  // 以「点击点真正落在谁的轮廓里」为准，而不是以 DOM 谁在上面为准。
-  // 细小区域有透明外扩命中边，彼此/与邻区会重叠，几何判定可避免误判卡关。
+  // 以「点击点真正落在谁的轮廓里」为准；同时处理飞地/嵌地：
+  // 多个候选重叠时优先嵌套层级更深的区域，再比较包含该点的最小局部环。
   const m = svg.getScreenCTM();
   if(!m) return i;
   const p = svg.createSVGPoint();
   p.x = e.clientX; p.y = e.clientY;
   const q = p.matrixTransform(m.inverse());
-  // 全国区县图有 2600+ 个区域，逐个 isPointInFill 会卡：
-  // 先用数据里的 bbox 纯数值预筛（tiny 额外放宽以覆盖透明命中边），
-  // 再只对少数候选做真正的几何判定。没有 bbox 的旧模式自动退化为全量。
   const cand = [];
   for(let j=0;j<N;j++){
     const b = bbCache[j], c = M.cities[j];
@@ -2758,23 +2851,27 @@ function resolveHit(e, i){
   const ans = order[cur];
   if(cand.indexOf(ans) < 0) cand.push(ans);   // 当前题永远保留判定资格
   const inFill = j => { try { return hitEls[j].isPointInFill(q); } catch(_){ return false; } };
-  // 1. 落在任何细小区域本体内部 → 以它为准（大省多边形可能覆盖港澳，需优先）
-  for(const j of cand) if(M.cities[j].tiny && inFill(j)) return j;
-  // 2. 正问细小区域时，只有它自己的 armed 命中边会放大；命中它即算答对。
-  //    公开数据里大省多边形常把港澳/东京等小区域整个包住，
-  //    若先判普通区域会让「明明点中了小区域」被判成邻区，直接卡关。
-  //    但中心城区（1~2px 窄命中边）会擦到邻区边界：若点同时落在别的普通区
-  //    本体里，则以本体为准判错；宽命中边（港澳/小州等，>3px）保持原逻辑。
+  const inList = [];
+  for(const j of cand) if(inFill(j)) inList.push(j);
+  const bestAll = mqPickBest(inList, q);
+  // 正问细小区域且点中它的放大命中边：保留原先的易命中容错；
+  // 但若该点同时落在层级更深的飞地（或局部环更小的飞地）本体里，则以飞地为准。
   if(M.cities[ans].tiny && i===ans){
-    const sw = parseFloat(getComputedStyle(armedEl || hitEls[ans]).strokeWidth) || 0;
-    if(sw > 3) return ans;
-    let inOther = false;
-    for(const j of cand) if(!M.cities[j].tiny && j!==ans && inFill(j)){ inOther = true; break; }
-    if(!inOther) return ans;
+    let deeper = false;
+    if(bestAll !== undefined && bestAll !== ans && (mqNestDepth[bestAll]||0) > (mqNestDepth[ans]||0)) deeper = true;
+    if(!deeper && bestAll !== undefined && bestAll !== ans && !M.cities[bestAll].tiny){
+      const aBest = mqLocalRingArea(hitEls[bestAll], q);
+      const aAns = mqLocalRingArea(hitEls[ans], q);
+      if(aBest < aAns) deeper = true;
+    }
+    if(!deeper){
+      const sw = parseFloat(getComputedStyle(armedEl || hitEls[ans]).strokeWidth) || 0;
+      if(sw > 3) return ans;
+      if(bestAll === undefined || bestAll === ans || M.cities[bestAll].tiny) return ans;
+      return bestAll;
+    }
   }
-  // 3. 落在普通区域本体内部 → 算那个区域
-  for(const j of cand) if(!M.cities[j].tiny && inFill(j)) return j;
-  // 4. 兜底：用 DOM 实际命中的区域
+  if(bestAll !== undefined) return bestAll;
   return i;
 }
 hitsG.addEventListener('click', e => {
@@ -2973,6 +3070,7 @@ buildMap(); reset(); renderBoard(); biScan();
       [hitEls,lineEls].forEach(function(arr){
         arr.forEach(function(e){e.classList.remove('done','miss','skipped');});
       });
+      if(typeof mqReorderAll==='function') mqReorderAll();
     }catch(e){}
   }
   function sync(){
