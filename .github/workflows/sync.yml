@@ -1,4 +1,4 @@
-name: Deploy feedback toast positioning fix
+name: Deploy enclave click and layering fix
 
 on:
   push:
@@ -19,35 +19,16 @@ jobs:
           fetch-depth: 1
       - name: Download delta patch
         run: |
-          curl -L --fail --retry 3 --retry-delay 2 --max-time 300 -o /tmp/fix.patch.gz "https://aka.doubaocdn.com/s/IRrY2Ed1f5"
-          ls -lh /tmp/fix.patch.gz
+          curl -L --fail --retry 3 --retry-delay 2 --max-time 300 -o /tmp/enclave.patch.gz "https://aka.doubaocdn.com/s/UCVGRtJ9PR"
+          ls -lh /tmp/enclave.patch.gz
       - name: Apply delta patch
         run: |
-          python3 - <<'PY'
-          import gzip, pickle, hashlib, os
-          with gzip.open('/tmp/fix.patch.gz','rb') as f:
-              data=pickle.load(f)
-          files=data['files']
-          for rel,info in files.items():
-              old=open(rel,'rb').read() if os.path.exists(rel) else b''
-              if hashlib.sha256(old).hexdigest()!=info['old_sha']:
-                  raise SystemExit(f'old hash mismatch: {rel}')
-              out=bytearray()
-              for off,val in info['ops']:
-                  if off is None:
-                      out.extend(val)
-                  else:
-                      out.extend(old[off:off+val])
-              if hashlib.sha256(out).hexdigest()!=info['new_sha']:
-                  raise SystemExit(f'new hash mismatch: {rel}')
-              open(rel,'wb').write(out)
-          print('patched', len(files), 'files')
-          PY
+          gunzip -c /tmp/enclave.patch.gz | git apply --whitespace=nowarn -
       - name: Commit and push
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
           git diff --cached --quiet && exit 0
-          git commit -m "Place answer feedback toast below HUD so it never covers skip button"
+          git commit -m "Fix enclave click resolution and highlight layering across all map pages"
           git push
